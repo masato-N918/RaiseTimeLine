@@ -18,13 +18,14 @@
 | F09 | プロフィール | プロフィールの表示（投稿一覧・各種件数）と編集（アイコン・表示名・自己紹介） | MVP | [F09](F09_profile.md) |
 | F10 | フォロー／フォロワー | ユーザをフォロー／解除する。フォロー中・フォロワーの一覧を表示 | MVP | [F10](F10_follow.md) |
 | F11 | ユーザ探索 | 投稿・コメント・一覧のユーザ名からプロフィールへ移動し、フォローできる導線 | MVP | [F11](F11_user_discovery.md) |
+| F12 | ユーザ検索 | ユーザID・表示名の部分一致でユーザを検索し、結果からプロフィールへ移動・フォローする | MVP | [F12](F12_user_search.md) |
 
 優先度：**MVP** = 最初のリリースで必ず作る ／ **拡張** = 余裕があれば作る
 
 ### 将来拡張（今回は対象外）
 | 仮ID | 機能名 |
 |---|---|
-| F90 | キーワード検索（ユーザ・投稿本文） |
+| F90 | 投稿本文のキーワード検索（ユーザ検索は F12 で対応） |
 | F91 | 通知 |
 | F92 | リポスト・引用 |
 | F93 | パスワード再設定・メール認証 |
@@ -44,6 +45,7 @@ flowchart LR
   F06 --> F08[F08 コメント]
   F06 --> F11[F11 ユーザ探索]
   F11 --> F09[F09 プロフィール]
+  F12[F12 ユーザ検索] --> F09
   F09 --> F10[F10 フォロー]
   F10 --> F06
 ```
@@ -67,6 +69,7 @@ flowchart LR
 | F09 | S05, S06 | `GET /users/{username}`, `GET /users/{username}/posts`, `PATCH /users/me`, `PUT/DELETE /users/me/avatar` | users | NFR-03, NFR-05 |
 | F10 | S05, S07, S08 | `PUT/DELETE /users/{username}/follow`, `GET /users/{username}/following`, `GET /users/{username}/followers` | follows | — |
 | F11 | S03, S04, S05, S07, S08, S09, S10 | `GET /users/{username}`（F09と共通） | users, follows | — |
+| F12 | S11, 全画面（メニュー） | `GET /users?q=` | users, follows | NFR-10, NFR-13 |
 
 ### 件数・状態フィールドの一貫性
 
@@ -77,6 +80,6 @@ flowchart LR
 | `likeCount` | 投稿のいいね数 | `likes` を投稿ごとに COUNT | F06, F07 |
 | `commentCount` | 投稿のコメント数（削除済みは除く） | `comments` を `deleted_at IS NULL` で COUNT | F06, F08 |
 | `likedByMe` | ログイン中のユーザがいいね済みか | `likes` に（自分, 投稿）の行があるか | F06, F07 |
-| `isFollowing` | ログイン中のユーザが相手をフォロー中か | `follows` に（自分 → 相手）の行があるか | F09, F10, F11 |
-| `isFollowedBy` | 相手がログイン中のユーザをフォロー中か | `follows` に（相手 → 自分）の行があるか | F09, F10, F11 |
+| `isFollowing` | ログイン中のユーザが相手をフォロー中か | `follows` に（自分 → 相手）の行があるか | F09, F10, F11, F12 |
+| `isFollowedBy` | 相手がログイン中のユーザをフォロー中か | `follows` に（相手 → 自分）の行があるか | F09, F10, F11, F12 |
 | `postCount` / `followingCount` / `followerCount` | ユーザの投稿数・フォロー数・フォロワー数 | 各テーブルを COUNT | F09, F10 |

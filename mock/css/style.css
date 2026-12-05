@@ -437,6 +437,30 @@ input, textarea {
 .user-row .bio { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .user-row .self { font-size: 13px; color: var(--c-sub); }
 
+/* ===== ユーザ検索（S11） ===== */
+.search-header { padding: 6px 16px; }
+.search-box {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #eff3f4;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  padding: 4px 8px 4px 16px;
+}
+.search-box:focus-within { background: #fff; border-color: var(--c-primary); }
+.search-box .ico { color: var(--c-sub); }
+.search-box input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  padding: 6px 0;
+  font-size: 15px;
+}
+.search-box input::-webkit-search-cancel-button { display: none; }
+
 /* ===== 空・404・スケルトン ===== */
 .empty { padding: 40px 24px; text-align: center; color: var(--c-sub); }
 .empty h3 { color: var(--c-text); margin: 0 0 8px; font-size: 22px; }

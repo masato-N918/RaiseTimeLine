@@ -259,7 +259,7 @@
       <div id="timeline"></div>`);
 
     const emptyFollowing = API.followingCount() === 0
-      ? `<div class="empty"><h3>まだ誰もフォローしていません</h3>ユーザをフォローするとここに投稿が表示されます<br><br><a class="btn btn-primary" href="#/">「すべて」を見る</a></div>`
+      ? `<div class="empty"><h3>まだ誰もフォローしていません</h3>ユーザをフォローするとここに投稿が表示されます<br><br><a class="btn btn-primary" href="#/">「すべて」を見る</a> <a class="btn btn-outline" href="#/search">ユーザを検索</a></div>`
       : `<div class="empty"><h3>投稿がありません</h3>フォロー中のユーザの投稿がここに表示されます</div>`;
 
     const feed = mountInfinite($('#timeline'), {
@@ -586,6 +586,68 @@
     }
   }
 
+  // ---------- S11 ユーザ検索（F12） ----------
+
+  function search(query, token) {
+    const initial = query.get('q') || '';
+    App.setLayout('search', `
+      <div class="page-header search-header">
+        <form class="search-box" id="search-form" role="search">
+          <span class="ico" aria-hidden="true">🔍</span>
+          <input id="search-input" type="search" placeholder="ユーザID・名前で検索" value="${e(initial)}" autocomplete="off" aria-label="ユーザ検索">
+          <button type="button" class="icon-btn" id="search-clear" aria-label="入力を消す">×</button>
+        </form>
+      </div>
+      <div class="field-error" id="search-error" style="padding:0 16px"></div>
+      <div id="search-results"></div>`);
+
+    const input = $('#search-input');
+    const results = $('#search-results');
+    const errorBox = $('#search-error');
+    let timer = null;
+    let searchToken = 0;
+
+    function run(q) {
+      const keyword = q.trim().replace(/^@/, '');
+      $('#search-clear').classList.toggle('hidden', !q);
+      errorBox.textContent = '';
+      // URL の ?q= を更新（履歴は増やさない）
+      const hash = keyword ? `#/search?q=${encodeURIComponent(q.trim())}` : '#/search';
+      if (location.hash !== hash) history.replaceState(null, '', hash);
+
+      if (!keyword) {
+        results.innerHTML = '<div class="empty"><h3>ユーザを探す</h3>ユーザIDや名前で検索できます</div>';
+        return;
+      }
+      if (U.cpLength(keyword) > 50) {
+        errorBox.textContent = '検索キーワードを50文字以内で入力してください';
+        results.innerHTML = '';
+        return;
+      }
+      const my = ++searchToken;
+      mountInfinite(results, {
+        token,
+        fetchPage: async (cursor) => {
+          const page = await API.searchUsers(keyword, cursor);
+          if (my !== searchToken) return { items: [], nextCursor: null }; // 古い検索の結果は捨てる
+          return page;
+        },
+        renderItem: C.UserListItem,
+        empty: `<div class="empty"><h3>見つかりませんでした</h3>"${e(keyword)}" に一致するユーザは見つかりませんでした</div>`,
+      });
+    }
+
+    input.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => run(input.value), 300); // 打つたびに検索しない
+    });
+    $('#search-form').onsubmit = (ev) => { ev.preventDefault(); clearTimeout(timer); run(input.value); };
+    $('#search-clear').onclick = () => { input.value = ''; run(''); input.focus(); };
+    App.onLeave(() => clearTimeout(timer));
+    run(initial);
+    if (!initial) input.focus();
+  }
+
   // ---------- S10 404 ----------
 
   function notFound(message) {
@@ -607,5 +669,5 @@
     if (main) main.insertAdjacentHTML('beforeend', `<div class="empty">読み込みに失敗しました<br><br><button class="btn btn-outline" onclick="App.rerender()">再読み込み</button></div>`);
   }
 
-  window.Views = { login, signup, timeline, postDetail, likers, profile, profileEdit, followList, notFound };
+  window.Views = { login, signup, timeline, postDetail, likers, profile, profileEdit, followList, search, notFound };
 })();

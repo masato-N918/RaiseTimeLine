@@ -7,7 +7,7 @@
 (function () {
   'use strict';
 
-  const STORAGE_KEY = 'rtl-mock-db-v1';
+  const STORAGE_KEY = 'rtl-mock-db-v2';
   const SESSION_KEY = 'rtl-mock-session-v1';
   const PAGE_SIZE = 20; // NFR-10
 
@@ -37,6 +37,8 @@
       { id: 4, username: 'saburo', displayName: 'さぶろう', email: 'saburo@example.com', bio: 'React 勉強中…TypeScript の型パズルが楽しい', createdAt: ago(20 * day) },
       { id: 5, username: 'shiro', displayName: 'しろう', email: 'shiro@example.com', bio: 'インフラ担当。AWS と Docker が好き。', createdAt: ago(15 * day) },
       { id: 6, username: 'yuki_ux', displayName: 'ゆき', email: 'yuki@example.com', bio: '', createdAt: ago(3 * day) },
+      { id: 7, username: 'jiro_dev', displayName: 'じろう（開発用）', email: 'jiro.dev@example.com', bio: 'じろうの開発用アカウントです', createdAt: ago(2 * day) },
+      { id: 8, username: 'hanamaru_x', displayName: 'はなまる', email: 'hanamaru@example.com', bio: 'よろしくお願いします', createdAt: ago(1 * day) },
     ].map((u) => ({ ...u, password: 'password123', avatarUrl: null }));
 
     // follows: follower → followee
@@ -470,6 +472,34 @@
       if (c.userId !== me.id) throw new ApiError(403, 'FORBIDDEN', '自分のコメントだけ削除できます');
       c.deletedAt = new Date().toISOString();
       save();
+    },
+
+    /**
+     * GET /users?q=（F12：ユーザID・表示名の部分一致、大文字小文字を区別しない）
+     * 並び順：ユーザIDの完全一致 → 前方一致 → その他、同順位はユーザIDの昇順。
+     */
+    async searchUsers(q, cursor) {
+      await latency(cursor ? 450 : 300);
+      const me = requireLogin();
+      const keyword = String(q || '').trim().replace(/^@/, '').toLowerCase();
+      const len = U.cpLength(keyword);
+      if (len < 1 || len > 50) {
+        throw new ApiError(400, 'VALIDATION_ERROR', '検索キーワードを50文字以内で入力してください', { q: '検索キーワードを50文字以内で入力してください' });
+      }
+      // 本番では LIKE のワイルドカード（% _ \）をエスケープする。ここでは includes なので文字として比較される
+      const rank = (u) => {
+        const name = u.username.toLowerCase();
+        if (name === keyword) return 0;
+        if (name.startsWith(keyword)) return 1;
+        return 2;
+      };
+      const hits = db.users
+        .filter((u) => u.username.toLowerCase().includes(keyword) || u.displayName.toLowerCase().includes(keyword))
+        .sort((a, b) => rank(a) - rank(b) || a.username.localeCompare(b.username));
+      const start = cursor ? Number(cursor) : 0;
+      const page = hits.slice(start, start + PAGE_SIZE);
+      const next = start + PAGE_SIZE < hits.length ? String(start + PAGE_SIZE) : null;
+      return { items: page.map((u) => userRelation(u, me.id)), nextCursor: next };
     },
 
     /** GET /users/{username}（F09） */
