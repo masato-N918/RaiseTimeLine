@@ -1,0 +1,127 @@
+# 技術スタック
+
+- 確認日：2026-12-05
+- 方針：**LTS（長期サポート版）または最新の安定版**を使う。プロジェクト作成時に、下表の「確定方法」で最新のパッチ版を確認してから固定する。
+- バージョンの固定：バックエンドは Gradle の version catalog（`gradle/libs.versions.toml`）、フロントエンドは `package-lock.json`、ランタイムは `.nvmrc` / `.java-version` / Docker イメージのタグで固定する（NFR-33）。
+- 「Boot 管理」と書いたライブラリは、Spring Boot が互換性を確認したバージョンを自動で使うため、個別にバージョンを書かない。
+
+## 1. 全体像
+
+```mermaid
+flowchart LR
+  subgraph Browser[ブラウザ]
+    R[React 19 + TypeScript<br/>Vite でビルドした SPA]
+  end
+  subgraph Server[EC2 / Docker]
+    SB[Spring Boot 4.1<br/>Java 25]
+  end
+  DB[(PostgreSQL 18<br/>RDS)]
+  S3[(Amazon S3<br/>画像)]
+  R -- REST / JSON + JWT --> SB
+  SB -- JPA / JDBC --> DB
+  SB -- AWS SDK v2 --> S3
+  R -- 画像表示 --> CF[CloudFront] --> S3
+```
+
+## 2. バックエンド
+
+| 分類 | 技術 | バージョン | 用途・選定理由 | 確定方法 |
+|---|---|---|---|---|
+| 言語 | Java（Amazon Corretto） | **25（LTS）** | 2025年9月リリースの最新 LTS。EC2 では AWS 提供の Corretto を使う | `java -version` |
+| フレームワーク | Spring Boot | **4.1.x**（確認時点の最新：4.1.2） | Spring Framework 7 系ベース。Java 25 に対応 | [spring.io/projects/spring-boot](https://spring.io/projects/spring-boot) / Spring Initializr |
+| Web | Spring Web MVC | Boot 管理 | REST API | — |
+| 認証・認可 | Spring Security | Boot 管理（7.x） | JWT 認証フィルタ、パスワードのハッシュ化（BCrypt） | — |
+| JWT | Spring Security OAuth2 Resource Server（Nimbus JOSE + JWT） | Boot 管理 | JWT の発行・検証。Spring 公式の仕組みを使い、追加ライブラリを減らす | — |
+| 入力チェック | Spring Boot Starter Validation（Hibernate Validator） | Boot 管理 | `@NotBlank`, `@Size` などのアノテーション | — |
+| DBアクセス | Spring Data JPA（Hibernate） | Boot 管理（Hibernate 7.x） | エンティティと Repository | — |
+| JDBC ドライバ | PostgreSQL JDBC Driver | Boot 管理 | | — |
+| マイグレーション | Flyway | Boot 管理 | テーブル定義の変更履歴を SQL で管理（NFR-21） | — |
+| S3 | AWS SDK for Java | **2.x**（BOM で固定） | S3 へのアップロード・削除。`software.amazon.awssdk:bom` を使う | [Maven Central](https://central.sonatype.com/artifact/software.amazon.awssdk/bom) |
+| 画像処理 | metadata-extractor / ImageIO | 最新安定版 | 画像サイズの取得、EXIF の確認・削除 | Maven Central |
+| 監視 | Spring Boot Actuator | Boot 管理 | `/actuator/health`（ALB のヘルスチェック） | — |
+| API仕様書 | springdoc-openapi | Spring Boot 4 対応版（3.x 系） | Swagger UI で API を確認 | [springdoc.org](https://springdoc.org/) |
+| ボイラープレート削減 | Lombok（任意） | 最新安定版 | getter / コンストラクタの省略。Java の `record` で足りる所は record を使う | — |
+| ビルド | Gradle（Kotlin DSL） | **9.x**（Wrapper で固定） | `./gradlew` でビルド | `./gradlew --version` |
+| テスト | JUnit Jupiter / Mockito / AssertJ | Boot 管理 | 単体テスト | — |
+| テスト | Spring Boot Test / MockMvc | Boot 管理 | API のテスト | — |
+| テスト | Testcontainers（PostgreSQL） | Boot 管理 | 本物の PostgreSQL を Docker で起動して Repository をテスト | — |
+| 整形 | Spotless（google-java-format） | 最新安定版 | コード整形（NFR-32） | Gradle Plugin Portal |
+
+### パッケージ構成（案）
+```
+backend/src/main/java/com/example/raisetimeline/
+  config/        セキュリティ・S3・CORS の設定
+  auth/          登録・ログイン・JWT
+  user/          プロフィール
+  post/          投稿・画像
+  timeline/      タイムライン
+  like/          いいね
+  comment/       コメント
+  follow/        フォロー
+  storage/       S3 / MinIO の操作（インタフェースで差し替え可能にする）
+  common/        例外・エラーレスポンス・ページング
+```
+各機能パッケージの中を `XxxController` / `XxxService` / `XxxRepository` / `dto` に分ける（NFR-30）。
+
+## 3. フロントエンド
+
+| 分類 | 技術 | バージョン | 用途・選定理由 | 確定方法 |
+|---|---|---|---|---|
+| ランタイム | Node.js | **24.x（LTS）** | 開発・ビルド用。2028年4月までサポート | `node -v`、[nodejs.org](https://nodejs.org/) |
+| ライブラリ | React | **19.x** | UI | `npm view react version` |
+| 言語 | TypeScript | **5.9 以上**（導入時の最新安定版） | 型による誤り防止 | `npm view typescript version` |
+| ビルド | Vite | **8.x**（確認時点の最新：8.4） | 高速な開発サーバとビルド | `npm view vite version` |
+| ルーティング | React Router | **7.x** | 画面遷移（SPA モード） | `npm view react-router version` |
+| サーバ状態管理 | TanStack Query | **5.x** | API データの取得・キャッシュ・無限スクロール（`useInfiniteQuery`）・楽観的更新 | `npm view @tanstack/react-query version` |
+| フォーム | React Hook Form + Zod | 最新安定版 | 入力フォームと入力チェック | npm |
+| HTTP | fetch（標準）のラッパー | — | JWT ヘッダの付与、401 時のログイン画面への移動 | — |
+| スタイル | Tailwind CSS | **4.x** | 素早く画面を作れる | npm |
+| 日時 | date-fns | 最新安定版 | 相対時刻（「3分前」）の表示 | npm |
+| テスト | Vitest + React Testing Library | 最新安定版 | コンポーネントのテスト | npm |
+| テスト（E2E・任意） | Playwright | 最新安定版 | ブラウザでの通しテスト | npm |
+| 静的解析・整形 | ESLint（flat config） + Prettier | 最新安定版 | NFR-32 | npm |
+
+### ディレクトリ構成（案）
+```
+frontend/src/
+  api/          API クライアント・型定義
+  components/   PostCard, UserLink, FollowButton などの共通部品
+  features/     auth, timeline, post, profile, follow …（機能ごと）
+  pages/        画面（S01〜S10）
+  hooks/        共通フック
+  lib/          日時・文字数カウントなどのユーティリティ
+```
+
+## 4. データベース・ストレージ
+
+| 分類 | 技術 | バージョン | 備考 |
+|---|---|---|---|
+| DB（本番） | Amazon RDS for PostgreSQL | **18.x** | 2025年11月から RDS で利用可能 |
+| DB（ローカル） | PostgreSQL 公式 Docker イメージ | **`postgres:18`**（RDS と同じメジャー版） | |
+| 画像（本番） | Amazon S3 | — | 確定。バケットは非公開 |
+| 画像配信（本番） | Amazon CloudFront | — | OAC で S3 を非公開のまま配信 |
+| 画像（ローカル） | S3 互換ストレージ（MinIO など） | — | Docker で起動。アプリ側は S3 と同じ AWS SDK で操作し、接続先URLだけ切り替える。※ 配布形態・ライセンスが変わることがあるため導入時に確認し、使えない場合は LocalStack などに切り替える |
+
+## 5. インフラ・開発ツール
+
+| 分類 | 技術 | バージョン | 用途 |
+|---|---|---|---|
+| コンテナ | Docker / Docker Compose | Docker Desktop の最新安定版（Compose v2） | ローカル環境を一括起動（NFR-20）、EC2 へのデプロイ |
+| AWS | ALB / EC2 / RDS / S3 / CloudFront / Route 53 / ACM / IAM / CloudWatch / Systems Manager | — | [インフラ構成](07_infrastructure.md) 参照 |
+| EC2 の OS | Amazon Linux 2023 | — | Docker と Corretto が使える |
+| IaC（任意） | AWS CDK または Terraform | 最新安定版 | 発展課題。最初はマネジメントコンソールで手作業 |
+| CI | GitHub Actions | — | プッシュ時にビルド・テスト・Lint |
+| バージョン管理 | Git / GitHub | — | |
+| エディタ | VSCode | — | 拡張：Extension Pack for Java、Spring Boot Extension Pack、ESLint、Prettier、Markdown Preview Mermaid Support |
+
+## 6. 環境ごとの設定
+
+| 設定 | ローカル | 本番（AWS） |
+|---|---|---|
+| Spring プロファイル | `local` | `prod` |
+| DB 接続 | `jdbc:postgresql://localhost:5432/raisetimeline` | RDS のエンドポイント（Parameter Store から取得） |
+| S3 | MinIO（`http://localhost:9000`） | Amazon S3（EC2 の IAM ロールで認証、アクセスキーは使わない） |
+| 画像URL | MinIO の URL | CloudFront の URL |
+| JWT 秘密鍵 | `.env`（Git 管理外） | Systems Manager Parameter Store（SecureString） |
+| フロントの配信 | Vite 開発サーバ（`localhost:5173`） | S3 + CloudFront（または Spring Boot から静的配信） |
+| Swagger UI | 有効 | 無効 |

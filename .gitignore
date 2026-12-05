@@ -1,0 +1,36 @@
+# OS / エディタ
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.iml
+
+# 秘密情報
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# Java / Gradle
+build/
+.gradle/
+!gradle/wrapper/gradle-wrapper.jar
+out/
+bin/
+
+# Node / React
+node_modules/
+dist/
+coverage/
+*.log
+
+# Terraform（使う場合）
+# state（秘密情報を含む）と個人の変数ファイルは入れない。.terraform.lock.hcl はコミットする。
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+crash.*.log
+*.tfplan

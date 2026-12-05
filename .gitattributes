@@ -1,0 +1,14 @@
+* text=auto
+
+# EC2（Linux）で実行するファイルは LF に固定する
+*.sh text eol=lf
+*.tftpl text eol=lf
+
+# Windows で実行するファイル
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Gradle Wrapper
+gradlew text eol=lf
+*.jar binary
