@@ -25,6 +25,7 @@
         <aside class="sidebar">
           <a class="logo" href="#/">RaiseTimeLine</a>
           <a class="nav-item ${active === 'home' ? 'active' : ''}" href="#/"><span class="ico">🏠</span>ホーム</a>
+          <a class="nav-item ${active === 'search' ? 'active' : ''}" href="#/search"><span class="ico">🔍</span>検索</a>
           <a class="nav-item ${active === 'profile' ? 'active' : ''}" href="#/users/${e(me.username)}"><span class="ico">👤</span>プロフィール</a>
           <button class="nav-item" data-action="logout"><span class="ico">↩</span>ログアウト</button>
           <div style="margin-top:auto">
@@ -42,6 +43,7 @@
         <div class="side-space"></div>
         <nav class="bottom-bar">
           <a class="${active === 'home' ? 'active' : ''}" href="#/"><span class="ico">🏠</span>ホーム</a>
+          <a class="${active === 'search' ? 'active' : ''}" href="#/search"><span class="ico">🔍</span>検索</a>
           <a class="${active === 'profile' ? 'active' : ''}" href="#/users/${e(me.username)}"><span class="ico">👤</span>プロフィール</a>
         </nav>
       </div>`;
@@ -354,6 +356,7 @@
     if ((m = path.match(/^\/posts\/(\d+)$/))) return Views.postDetail(Number(m[1]), token);
     if ((m = path.match(/^\/posts\/(\d+)\/likes$/))) return Views.likers(Number(m[1]), token);
     if (path === '/settings/profile') return Views.profileEdit(token);
+    if (path === '/search') return Views.search(query, token);
     if ((m = path.match(/^\/users\/([^/]+)$/))) return Views.profile(decodeURIComponent(m[1]), token);
     if ((m = path.match(/^\/users\/([^/]+)\/(following|followers)$/))) return Views.followList(decodeURIComponent(m[1]), m[2], token);
     return Views.notFound('お探しのページは存在しません');

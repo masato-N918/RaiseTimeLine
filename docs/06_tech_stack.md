@@ -86,8 +86,8 @@ backend/src/main/java/com/example/raisetimeline/
 frontend/src/
   api/          API クライアント・型定義
   components/   PostCard, UserLink, FollowButton などの共通部品
-  features/     auth, timeline, post, profile, follow …（機能ごと）
-  pages/        画面（S01〜S10）
+  features/     auth, timeline, post, profile, follow, search …（機能ごと）
+  pages/        画面（S01〜S11）
   hooks/        共通フック
   lib/          日時・文字数カウントなどのユーティリティ
 ```

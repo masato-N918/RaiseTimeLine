@@ -148,8 +148,12 @@ erDiagram
 | comments | `(post_id, id) WHERE deleted_at IS NULL` | コメント一覧、コメント数 |
 | follows | `(followee_id, created_at DESC)` | フォロワー一覧、フォロワー数 |
 | follows | `(follower_id, created_at DESC)` | フォロー中一覧（主キーの先頭列と同じため、主キーで代用してもよい） |
+| users | `lower(username) gin_trgm_ops`（GIN） | ユーザ検索の部分一致（F12） |
+| users | `lower(display_name) gin_trgm_ops`（GIN） | ユーザ検索の部分一致（F12） |
 
 ※ 部分インデックス（`WHERE deleted_at IS NULL`）は PostgreSQL の機能。削除済みを含まないので小さく速い。
+
+※ `LIKE '%hana%'` のような前後に `%` が付く検索は、通常の B-tree インデックスが使えない。PostgreSQL の `pg_trgm` 拡張（文字列を3文字ずつに区切って索引にする）と GIN インデックスを使うと速くできる。
 
 ## 4. DDL（初期マイグレーション案）
 
@@ -215,6 +219,11 @@ CREATE TABLE follows (
   CHECK (follower_id <> followee_id)
 );
 CREATE INDEX idx_follows_followee ON follows (followee_id, created_at DESC);
+
+-- ユーザ検索（F12）：部分一致を速くする
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE INDEX idx_users_username_trgm     ON users USING gin (lower(username) gin_trgm_ops);
+CREATE INDEX idx_users_display_name_trgm ON users USING gin (lower(display_name) gin_trgm_ops);
 ```
 
 ## 5. 件数の集計方法

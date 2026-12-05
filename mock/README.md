@@ -19,6 +19,8 @@
 | `saburo@example.com` | さぶろう `@saburo` | 相手だけがフォロー中（「フォローバック」が出る） |
 | `shiro@example.com` | しろう `@shiro` | 関係なし |
 | `yuki@example.com` | ゆき `@yuki_ux` | 関係なし |
+| `jiro.dev@example.com` | じろう（開発用） `@jiro_dev` | 関係なし（検索の並び順の確認用） |
+| `hanamaru@example.com` | はなまる `@hanamaru_x` | 関係なし（検索の確認用） |
 
 新規登録（S02）で作ったアカウントでもログインできます。
 
@@ -35,6 +37,7 @@
 | S07 / S08 フォロー中・フォロワー一覧 | `#/users/{username}/following`、`/followers` | F10, F11 |
 | S09 いいねしたユーザ一覧 | `#/posts/{postId}/likes` | F07, F10, F11 |
 | S10 404 | 上記以外・存在しないユーザ／投稿 | F11 |
+| S11 ユーザ検索 | `#/search?q={キーワード}` | F10, F11, F12 |
 
 モーダル：投稿編集、削除確認、画像の拡大表示。
 
@@ -52,7 +55,7 @@
 | `js/util.js` | 日時・件数の表示、HTML エスケープ、文字数（コードポイント単位） |
 | `js/data.js` | ダミーデータと、API の代わりの関数（項目名は `docs/05_api.md` に合わせている） |
 | `js/components.js` | `PostCard` / `LikeButton` / `FollowButton` / `UserListItem` などの共通部品 |
-| `js/views.js` | 画面 S01〜S10 |
+| `js/views.js` | 画面 S01〜S11 |
 | `js/app.js` | ルーター、レイアウト、トースト、モーダル、クリック処理 |
 
 ## 注意

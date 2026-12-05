@@ -86,7 +86,7 @@
 }
 ```
 
-### ユーザ一覧オブジェクト（いいねしたユーザ・フォロー中・フォロワー）
+### ユーザ一覧オブジェクト（いいねしたユーザ・フォロー中・フォロワー・ユーザ検索）
 ```json
 {
   "username": "jiro",
@@ -139,6 +139,7 @@
 | A52 | PATCH | `/users/me` | プロフィール編集 | 必要 | [F09](02_features/F09_profile.md) |
 | A53 | PUT | `/users/me/avatar` | アイコン変更（multipart） | 必要 | [F09](02_features/F09_profile.md) |
 | A54 | DELETE | `/users/me/avatar` | アイコンを既定に戻す | 必要 | [F09](02_features/F09_profile.md) |
+| A55 | GET | `/users?q={キーワード}` | ユーザ検索（ユーザID・表示名の部分一致） | 必要 | [F12](02_features/F12_user_search.md) |
 | A60 | PUT | `/users/{username}/follow` | フォローする | 必要 | [F10](02_features/F10_follow.md) |
 | A61 | DELETE | `/users/{username}/follow` | フォロー解除 | 必要 | [F10](02_features/F10_follow.md) |
 | A62 | GET | `/users/{username}/following` | フォロー中一覧 | 必要 | [F10](02_features/F10_follow.md) |
