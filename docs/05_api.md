@@ -51,10 +51,14 @@
 | `UNAUTHORIZED` | 401 | 未ログイン・トークン不正 |
 | `FORBIDDEN` | 403 | 権限がない |
 | `USER_NOT_FOUND` / `POST_NOT_FOUND` / `COMMENT_NOT_FOUND` | 404 | データがない |
+| `NOT_FOUND` | 404 | 存在しない URL |
 | `USERNAME_TAKEN` / `EMAIL_TAKEN` | 409 | 重複 |
 | `IMAGE_TOO_LARGE` | 413 | 画像が大きすぎる |
 | `STORAGE_ERROR` | 500 | S3 への保存失敗 |
 | `INTERNAL_ERROR` | 500 | その他 |
+
+- 上の表にない 4xx（405 Method Not Allowed、415 Unsupported Media Type など）は、HTTP ステータス名（例：`METHOD_NOT_ALLOWED`）を `code` にして同じ形で返す。
+- 本文の JSON が読めない（形式が壊れている）ときは 400 `VALIDATION_ERROR`（`details` は空）。
 
 ### 1.3 ページング（カーソル方式）
 一覧APIはすべて同じ形です。

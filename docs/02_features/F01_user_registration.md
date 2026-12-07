@@ -26,13 +26,13 @@
 | username（ユーザID） | ○ | 文字列 | 3〜15文字、半角英数字と `_` のみ（`^[A-Za-z0-9_]{3,15}$`）。大文字小文字を区別せず一意 | 「ユーザIDは3〜15文字の半角英数字と_で入力してください」「このユーザIDはすでに使われています」 |
 | displayName（表示名） | ○ | 文字列 | 1〜50文字。前後の空白は取り除く | 「表示名は1〜50文字で入力してください」 |
 | email | ○ | 文字列 | メール形式、255文字以内。大文字小文字を区別せず一意 | 「メールアドレスの形式が正しくありません」「このメールアドレスはすでに登録されています」 |
-| password | ○ | 文字列 | 8〜72文字（BCrypt の上限が72バイトのため）。英字と数字をそれぞれ1文字以上含む | 「パスワードは8文字以上で、英字と数字を含めてください」 |
+| password | ○ | 文字列 | 8文字以上、かつ UTF-8 で72バイト以内（BCrypt は72バイトを超えた部分を無視するため。半角なら72文字、全角は1文字3バイト）。英字と数字をそれぞれ1文字以上含む | 「パスワードは8文字以上で、英字と数字を含めてください」／72バイト超：「パスワードは72バイト（半角72文字）以内で入力してください」 |
 | passwordConfirm | ○ | 文字列 | password と一致（フロントのみで確認） | 「パスワードが一致しません」 |
 
 ## 5. 業務ルール
 - username は登録後に変更できない（プロフィールURL `/users/{username}` に使うため）。
 - username・email は保存時に小文字にそろえ、一意制約で重複を防ぐ（同時登録にも対応）。
-- 予約語（`admin`, `api`, `login`, `settings`, `users` など）は username に使えない。
+- 予約語は username に使えない（大文字小文字を区別しない。エラーは 400 `VALIDATION_ERROR`、メッセージ「このユーザIDは使用できません」）。一覧：`admin`, `administrator`, `api`, `auth`, `explore`, `help`, `home`, `login`, `logout`, `me`, `notifications`, `posts`, `register`, `root`, `search`, `settings`, `signup`, `support`, `system`, `timeline`, `users`（実装：`NotReservedUsernameValidator`）。
 - パスワードは BCrypt でハッシュ化して保存する（NFR-01）。
 - 登録に成功したら JWT を発行して返す（F02 と同じ形式）。
 
