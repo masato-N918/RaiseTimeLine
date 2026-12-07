@@ -27,8 +27,8 @@ flowchart LR
 
 | 分類 | 技術 | バージョン | 用途・選定理由 | 確定方法 |
 |---|---|---|---|---|
-| 言語 | Java（Amazon Corretto） | **25（LTS）** | 2025年9月リリースの最新 LTS。EC2 では AWS 提供の Corretto を使う | `java -version` |
-| フレームワーク | Spring Boot | **4.1.x**（確認時点の最新：4.1.2） | Spring Framework 7 系ベース。Java 25 に対応 | [spring.io/projects/spring-boot](https://spring.io/projects/spring-boot) / Spring Initializr |
+| 言語 | Java（Amazon Corretto） | **25（LTS）** | 2025年9月リリースの最新 LTS。EC2 では AWS 提供の Corretto を使う。ローカルに JDK 25 が無くても、Gradle の toolchain（foojay-resolver）が自動でダウンロードする | `java -version` |
+| フレームワーク | Spring Boot | **4.1.x**（採用：4.1.3） | Spring Framework 7 系ベース。Java 25 に対応 | [spring.io/projects/spring-boot](https://spring.io/projects/spring-boot) / Spring Initializr |
 | Web | Spring Web MVC | Boot 管理 | REST API | — |
 | 認証・認可 | Spring Security | Boot 管理（7.x） | JWT 認証フィルタ、パスワードのハッシュ化（BCrypt） | — |
 | JWT | Spring Security OAuth2 Resource Server（Nimbus JOSE + JWT） | Boot 管理 | JWT の発行・検証。Spring 公式の仕組みを使い、追加ライブラリを減らす | — |

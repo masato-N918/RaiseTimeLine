@@ -1,0 +1,33 @@
+spring:
+  application:
+    name: raisetimeline
+  # 接続情報は環境変数で渡す（NFR-08）。local プロファイルでは .env から読む
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+
+app:
+  jwt:
+    # HS256 の秘密鍵（32 バイト以上）。ソースには書かない（NFR-08）
+    secret: ${JWT_SECRET}
+    expires-in: 24h
+  cors:
+    allowed-origins: []
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+# Swagger UI は local プロファイルだけで有効にする
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

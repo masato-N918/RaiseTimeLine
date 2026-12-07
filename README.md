@@ -19,6 +19,28 @@ X（旧Twitter）のようなテキスト主体のSNSを、**学習目的**で�
 
 詳細は [技術スタック](docs/06_tech_stack.md) を参照。
 
+## ローカルでの起動（バックエンド）
+
+前提：Docker Desktop が起動していること。JDK 25 は手元に無くても、初回ビルド時に Gradle が自動でダウンロードします。
+
+```bash
+# 1. 環境変数ファイルを作る（.env は Git 管理外）
+cp .env.example .env
+#    POSTGRES_PASSWORD と JWT_SECRET（32バイト以上。例：openssl rand -base64 48）を設定する
+
+# 2. PostgreSQL を起動する
+docker compose up -d
+
+# 3. バックエンドを起動する（http://localhost:8080、起動時に Flyway がテーブルを作る）
+cd backend
+./gradlew bootRun --args='--spring.profiles.active=local'
+```
+
+- API の確認：Swagger UI（http://localhost:8080/swagger-ui.html、local プロファイルのみ）
+- ヘルスチェック：http://localhost:8080/actuator/health
+- テスト：`./gradlew test`（Testcontainers が PostgreSQL 18 を Docker で起動します）
+- 整形：`./gradlew spotlessApply`（チェックだけなら `spotlessCheck`）
+
 ## ドキュメント
 
 | # | ドキュメント | 内容 |

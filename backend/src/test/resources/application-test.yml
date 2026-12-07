@@ -1,0 +1,10 @@
+# テスト用。DB は Testcontainers（@ServiceConnection）で上書きされる
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/unused
+    username: test
+    password: test
+
+app:
+  jwt:
+    secret: test-secret-key-for-unit-tests-only-0123456789

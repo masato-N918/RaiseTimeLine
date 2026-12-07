@@ -1,0 +1,22 @@
+# ローカル開発用（docs/07_infrastructure.md §2）
+# 使い方: .env.example を .env にコピーして値を設定 → docker compose up -d
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-raisetimeline}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER を .env に設定してください}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD を .env に設定してください}
+    ports:
+      - "5432:5432"
+    volumes:
+      # PostgreSQL 18 のイメージはデータを /var/lib/postgresql 配下に置く
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:
