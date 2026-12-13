@@ -1,0 +1,25 @@
+import { Route, Routes } from 'react-router'
+import { AppLayout } from './components/AppLayout'
+import { GuestOnly, RequireAuth } from './features/auth/guards'
+import { HomePage } from './pages/HomePage'
+import { LoginPage } from './pages/LoginPage'
+import { NotFoundPage } from './pages/NotFoundPage'
+import { SignupPage } from './pages/SignupPage'
+
+/** 画面のルーティング（docs/03_screens.md 1章）。 */
+export function App() {
+  return (
+    <Routes>
+      <Route element={<GuestOnly />}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/signup" element={<SignupPage />} />
+      </Route>
+      <Route element={<RequireAuth />}>
+        <Route element={<AppLayout />}>
+          <Route index element={<HomePage />} />
+        </Route>
+      </Route>
+      <Route path="*" element={<NotFoundPage />} />
+    </Routes>
+  )
+}

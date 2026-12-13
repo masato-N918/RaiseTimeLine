@@ -69,9 +69,9 @@ backend/src/main/java/com/example/raisetimeline/
 |---|---|---|---|---|
 | ランタイム | Node.js | **24.x（LTS）** | 開発・ビルド用。2028年4月までサポート | `node -v`、[nodejs.org](https://nodejs.org/) |
 | ライブラリ | React | **19.x** | UI | `npm view react version` |
-| 言語 | TypeScript | **5.9 以上**（導入時の最新安定版） | 型による誤り防止 | `npm view typescript version` |
+| 言語 | TypeScript | **6.0.x**（採用：~6.0） | 型による誤り防止。7.x（Go 製の新コンパイラ）は typescript-eslint が未対応（`<6.1`）のため、対応したら上げる | `npm view typescript version` |
 | ビルド | Vite | **8.x**（確認時点の最新：8.4） | 高速な開発サーバとビルド | `npm view vite version` |
-| ルーティング | React Router | **7.x** | 画面遷移（SPA モード） | `npm view react-router version` |
+| ルーティング | React Router | **7.x**（採用：7.18） | 画面遷移（SPA モード）。8.x が出ているが、まずは 7.x で作る | `npm view react-router version` |
 | サーバ状態管理 | TanStack Query | **5.x** | API データの取得・キャッシュ・無限スクロール（`useInfiniteQuery`）・楽観的更新 | `npm view @tanstack/react-query version` |
 | フォーム | React Hook Form + Zod | 最新安定版 | 入力フォームと入力チェック | npm |
 | HTTP | fetch（標準）のラッパー | — | JWT ヘッダの付与、401 時のログイン画面への移動 | — |
@@ -79,7 +79,7 @@ backend/src/main/java/com/example/raisetimeline/
 | 日時 | date-fns | 最新安定版 | 相対時刻（「3分前」）の表示 | npm |
 | テスト | Vitest + React Testing Library | 最新安定版 | コンポーネントのテスト | npm |
 | テスト（E2E・任意） | Playwright | 最新安定版 | ブラウザでの通しテスト | npm |
-| 静的解析・整形 | ESLint（flat config） + Prettier | 最新安定版 | NFR-32 | npm |
+| 静的解析・整形 | ESLint（flat config） + Prettier | 最新安定版 | NFR-32。Vite のテンプレートの既定は oxlint になったが、本プロジェクトは ESLint を使う | npm |
 
 ### ディレクトリ構成（案）
 ```
