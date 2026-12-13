@@ -1,6 +1,7 @@
 package com.example.raisetimeline.auth;
 
 import com.example.raisetimeline.auth.dto.AuthResponse;
+import com.example.raisetimeline.auth.dto.AuthResult;
 import com.example.raisetimeline.auth.dto.LoginRequest;
 import com.example.raisetimeline.auth.dto.RegisterRequest;
 import com.example.raisetimeline.common.ApiException;
@@ -16,7 +17,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** ユーザ登録（F01）とログイン（F02）。 */
+/** ユーザ登録（F01）、ログイン・トークンの再発行・ログアウト（F02）。 */
 @Service
 public class AuthService {
 
@@ -26,20 +27,25 @@ public class AuthService {
   private final UserRepository userRepository;
   private final PasswordEncoder passwordEncoder;
   private final JwtService jwtService;
+  private final RefreshTokenService refreshTokenService;
 
   /** ユーザが見つからないときも BCrypt の照合を行い、応答時間で登録の有無が分からないようにする。 */
   private final String dummyPasswordHash;
 
   public AuthService(
-      UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService) {
+      UserRepository userRepository,
+      PasswordEncoder passwordEncoder,
+      JwtService jwtService,
+      RefreshTokenService refreshTokenService) {
     this.userRepository = userRepository;
     this.passwordEncoder = passwordEncoder;
     this.jwtService = jwtService;
+    this.refreshTokenService = refreshTokenService;
     this.dummyPasswordHash = passwordEncoder.encode("dummy-password-for-timing-0");
   }
 
   @Transactional
-  public AuthResponse register(RegisterRequest request) {
+  public AuthResult register(RegisterRequest request) {
     String username = normalize(request.username());
     String email = normalize(request.email());
 
@@ -59,18 +65,31 @@ public class AuthService {
       // 同時に同じ username・email で登録された場合は、DB の一意制約で検出する
       throw translateUniqueViolation(ex);
     }
-    return toAuthResponse(user);
+    return issueTokens(user);
   }
 
-  @Transactional(readOnly = true)
-  public AuthResponse login(LoginRequest request) {
+  @Transactional
+  public AuthResult login(LoginRequest request) {
     Optional<User> user = userRepository.findByEmail(normalize(request.email()));
     String hash = user.map(User::getPasswordHash).orElse(dummyPasswordHash);
     boolean matches = passwordEncoder.matches(request.password(), hash);
     if (user.isEmpty() || !matches) {
       throw new ApiException(ErrorCode.INVALID_CREDENTIALS);
     }
-    return toAuthResponse(user.get());
+    return issueTokens(user.get());
+  }
+
+  /** リフレッシュトークンを使ってアクセストークンを再発行する。リフレッシュトークンも新しくする（ローテーション）。 */
+  @Transactional(noRollbackFor = ApiException.class)
+  public AuthResult refresh(String rawRefreshToken) {
+    RefreshTokenService.Rotated rotated = refreshTokenService.rotate(rawRefreshToken);
+    return new AuthResult(toAuthResponse(rotated.user()), rotated.rawToken());
+  }
+
+  /** ログアウト。リフレッシュトークンを失効する（アクセストークンは期限まで有効だが、フロントが破棄する）。 */
+  @Transactional
+  public void logout(String rawRefreshToken) {
+    refreshTokenService.revoke(rawRefreshToken);
   }
 
   @Transactional(readOnly = true)
@@ -80,6 +99,10 @@ public class AuthService {
         .findById(userId)
         .map(UserSummary::from)
         .orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
+  }
+
+  private AuthResult issueTokens(User user) {
+    return new AuthResult(toAuthResponse(user), refreshTokenService.issue(user));
   }
 
   private AuthResponse toAuthResponse(User user) {

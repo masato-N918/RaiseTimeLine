@@ -8,7 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.example.raisetimeline.auth.dto.AuthResponse;
+import com.example.raisetimeline.auth.dto.AuthResult;
 import com.example.raisetimeline.auth.dto.LoginRequest;
 import com.example.raisetimeline.auth.dto.RegisterRequest;
 import com.example.raisetimeline.common.ApiException;
@@ -31,6 +31,7 @@ class AuthServiceTest {
 
   @Mock UserRepository userRepository;
   @Mock JwtService jwtService;
+  @Mock RefreshTokenService refreshTokenService;
 
   // テストを速くするため、強度を最小にした実物の BCrypt を使う
   final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4);
@@ -39,7 +40,7 @@ class AuthServiceTest {
 
   @BeforeEach
   void setUp() {
-    authService = new AuthService(userRepository, passwordEncoder, jwtService);
+    authService = new AuthService(userRepository, passwordEncoder, jwtService, refreshTokenService);
   }
 
   @Test
@@ -47,9 +48,10 @@ class AuthServiceTest {
     when(userRepository.saveAndFlush(any(User.class)))
         .thenAnswer(inv -> withId(inv.getArgument(0)));
     when(jwtService.issue(anyLong())).thenReturn("token");
-    when(jwtService.expiresInSeconds()).thenReturn(86400L);
+    when(jwtService.expiresInSeconds()).thenReturn(900L);
+    when(refreshTokenService.issue(any(User.class))).thenReturn("refresh");
 
-    AuthResponse response =
+    AuthResult result =
         authService.register(
             new RegisterRequest("Taro_Dev", " たろう ", "Taro@Example.com", "passw0rd123"));
 
@@ -62,9 +64,10 @@ class AuthServiceTest {
     assertThat(saved.getPasswordHash()).isNotEqualTo("passw0rd123");
     assertThat(passwordEncoder.matches("passw0rd123", saved.getPasswordHash())).isTrue();
 
-    assertThat(response.accessToken()).isEqualTo("token");
-    assertThat(response.expiresIn()).isEqualTo(86400L);
-    assertThat(response.user().username()).isEqualTo("taro_dev");
+    assertThat(result.body().accessToken()).isEqualTo("token");
+    assertThat(result.body().expiresIn()).isEqualTo(900L);
+    assertThat(result.body().user().username()).isEqualTo("taro_dev");
+    assertThat(result.refreshToken()).isEqualTo("refresh");
   }
 
   @Test
@@ -97,11 +100,13 @@ class AuthServiceTest {
             new User("taro_dev", "たろう", "taro@example.com", passwordEncoder.encode("passw0rd123")));
     when(userRepository.findByEmail("taro@example.com")).thenReturn(Optional.of(user));
     when(jwtService.issue(1L)).thenReturn("token");
+    when(refreshTokenService.issue(user)).thenReturn("refresh");
 
-    AuthResponse response = authService.login(new LoginRequest("Taro@Example.com", "passw0rd123"));
+    AuthResult result = authService.login(new LoginRequest("Taro@Example.com", "passw0rd123"));
 
-    assertThat(response.accessToken()).isEqualTo("token");
-    assertThat(response.user().displayName()).isEqualTo("たろう");
+    assertThat(result.body().accessToken()).isEqualTo("token");
+    assertThat(result.body().user().displayName()).isEqualTo("たろう");
+    assertThat(result.refreshToken()).isEqualTo("refresh");
   }
 
   @Test
@@ -115,6 +120,21 @@ class AuthServiceTest {
         .isInstanceOfSatisfying(
             ApiException.class,
             e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_CREDENTIALS));
+    verify(refreshTokenService, never()).issue(any());
+  }
+
+  @Test
+  void refreshIssuesNewAccessTokenForRotatedUser() {
+    User user = withId(new User("taro_dev", "たろう", "taro@example.com", "h"));
+    when(refreshTokenService.rotate("old"))
+        .thenReturn(new RefreshTokenService.Rotated(user, "new"));
+    when(jwtService.issue(1L)).thenReturn("token");
+
+    AuthResult result = authService.refresh("old");
+
+    assertThat(result.body().accessToken()).isEqualTo("token");
+    assertThat(result.body().user().username()).isEqualTo("taro_dev");
+    assertThat(result.refreshToken()).isEqualTo("new");
   }
 
   @Test

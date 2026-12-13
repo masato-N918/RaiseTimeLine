@@ -15,7 +15,12 @@ app:
   jwt:
     # HS256 の秘密鍵（32 バイト以上）。ソースには書かない（NFR-08）
     secret: ${JWT_SECRET}
-    expires-in: 24h
+    # アクセストークンは短くし、切れたらリフレッシュトークンで再発行する（F02 5章）
+    expires-in: 15m
+  refresh-token:
+    expires-in: 14d
+    # Cookie の Secure 属性（https のみで送る）。http で動かす local プロファイルだけ false にする
+    cookie-secure: true
   cors:
     allowed-origins: []
 

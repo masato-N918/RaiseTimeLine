@@ -76,7 +76,7 @@ sequenceDiagram
 ```json
 {
   "accessToken": "eyJhbGciOi...",
-  "expiresIn": 86400,
+  "expiresIn": 900,
   "user": {
     "username": "taro_dev",
     "displayName": "たろう",
@@ -84,11 +84,13 @@ sequenceDiagram
   }
 }
 ```
+登録後はそのままログイン状態になる。ログインと同じく、リフレッシュトークンを `refresh_token` Cookie（HttpOnly）で返す（詳細は [F02](F02_auth.md)）。
 
 ## 8. 使用テーブル
 | テーブル | 操作 | 備考 |
 |---|---|---|
 | users | SELECT, INSERT | username・email の一意制約 |
+| refresh_tokens | INSERT | リフレッシュトークンの発行（[F02](F02_auth.md)） |
 
 ## 9. エラーケース
 | ケース | HTTP | エラーコード | 画面での表示 |

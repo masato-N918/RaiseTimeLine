@@ -10,6 +10,9 @@ spring:
     password: ${POSTGRES_PASSWORD}
 
 app:
+  refresh-token:
+    # ローカルは http なので Secure を付けない（付けるとブラウザが Cookie を送らない）
+    cookie-secure: false
   cors:
     allowed-origins:
       - http://localhost:5173
