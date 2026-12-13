@@ -10,8 +10,11 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /** 例外を共通のエラーレスポンス（docs/05_api.md）に変換する。 */
@@ -22,7 +25,7 @@ public class GlobalExceptionHandler {
 
   @ExceptionHandler(ApiException.class)
   ResponseEntity<ErrorResponse> handleApiException(ApiException ex) {
-    return toResponse(ex.errorCode(), List.of());
+    return toResponse(ex.errorCode(), ex.details());
   }
 
   /** Bean Validation のエラーを項目ごとのメッセージにする（NFR-42）。 */
@@ -39,6 +42,36 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(HttpMessageNotReadableException.class)
   ResponseEntity<ErrorResponse> handleNotReadable(HttpMessageNotReadableException ex) {
     return toResponse(ErrorCode.VALIDATION_ERROR, List.of());
+  }
+
+  /** パス・クエリの型が合わない（/posts/abc、limit=abc など）。 */
+  @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+  ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+    return toResponse(
+        ErrorCode.VALIDATION_ERROR, List.of(new FieldErrorDetail(ex.getName(), "値の形式が正しくありません")));
+  }
+
+  /** 必須のクエリパラメータがない。 */
+  @ExceptionHandler(MissingServletRequestParameterException.class)
+  ResponseEntity<ErrorResponse> handleMissingParameter(MissingServletRequestParameterException ex) {
+    return toResponse(
+        ErrorCode.VALIDATION_ERROR,
+        List.of(new FieldErrorDetail(ex.getParameterName(), "指定してください")));
+  }
+
+  /** パス・クエリの @Min・@Max などの違反（limit=100 など）。 */
+  @ExceptionHandler(HandlerMethodValidationException.class)
+  ResponseEntity<ErrorResponse> handleMethodValidation(HandlerMethodValidationException ex) {
+    List<FieldErrorDetail> details =
+        ex.getParameterValidationResults().stream()
+            .flatMap(result ->
+                result.getResolvableErrors().stream()
+                    .map(error ->
+                        new FieldErrorDetail(
+                            result.getMethodParameter().getParameterName(),
+                            error.getDefaultMessage())))
+            .toList();
+    return toResponse(ErrorCode.VALIDATION_ERROR, details);
   }
 
   @ExceptionHandler(NoResourceFoundException.class)

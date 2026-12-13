@@ -48,6 +48,7 @@ class AuthControllerTest {
 
   @BeforeEach
   void cleanUp() {
+    jdbcTemplate.update("DELETE FROM posts");
     jdbcTemplate.update("DELETE FROM users");
   }
 
