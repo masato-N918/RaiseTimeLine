@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router'
 import { AppLayout } from './components/AppLayout'
 import { GuestOnly, RequireAuth } from './features/auth/guards'
 import { HomePage } from './pages/HomePage'
+import { LikersPage } from './pages/LikersPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { PostDetailPage } from './pages/PostDetailPage'
@@ -19,6 +20,7 @@ export function App() {
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />
           <Route path="/posts/:postId" element={<PostDetailPage />} />
+          <Route path="/posts/:postId/likes" element={<LikersPage />} />
         </Route>
       </Route>
       <Route path="*" element={<NotFoundPage />} />

@@ -1,0 +1,68 @@
+package com.example.raisetimeline.like;
+
+import com.example.raisetimeline.common.ApiException;
+import com.example.raisetimeline.common.ErrorCode;
+import com.example.raisetimeline.common.dto.PageResponse;
+import com.example.raisetimeline.like.dto.LikeStatusResponse;
+import com.example.raisetimeline.post.PostRepository;
+import com.example.raisetimeline.user.dto.UserListItem;
+import java.util.List;
+import org.springframework.data.domain.Limit;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** いいね・取り消し・いいねしたユーザ一覧（F07）。 */
+@Service
+public class LikeService {
+
+  private final LikeRepository likeRepository;
+  private final PostRepository postRepository;
+
+  public LikeService(LikeRepository likeRepository, PostRepository postRepository) {
+    this.likeRepository = likeRepository;
+    this.postRepository = postRepository;
+  }
+
+  /** いいねする。いいね済みでも成功し、件数は増えない（冪等）。 */
+  @Transactional
+  public LikeStatusResponse like(long userId, long postId) {
+    requireActivePost(postId);
+    likeRepository.insertIfAbsent(userId, postId);
+    return new LikeStatusResponse(postId, likeRepository.countByPostId(postId), true);
+  }
+
+  /** いいねを取り消す。いいねしていなくても成功する（冪等）。 */
+  @Transactional
+  public LikeStatusResponse unlike(long userId, long postId) {
+    requireActivePost(postId);
+    likeRepository.deleteByUserIdAndPostId(userId, postId);
+    return new LikeStatusResponse(postId, likeRepository.countByPostId(postId), false);
+  }
+
+  /** いいねしたユーザ一覧（いいねした日時の新しい順）。 */
+  @Transactional(readOnly = true)
+  public PageResponse<UserListItem> likers(long viewerId, long postId, String cursor, int limit) {
+    requireActivePost(postId);
+    // 1 件多く取り、続きがあるかを判定する（COUNT は使わない）
+    Limit fetchLimit = Limit.of(limit + 1);
+    List<Like> likes;
+    if (cursor == null) {
+      likes = likeRepository.findLatestByPostId(postId, fetchLimit);
+    } else {
+      LikeCursor c = LikeCursor.decode(cursor);
+      likes = likeRepository.findOlderByPostId(postId, c.createdAt(), c.userId(), fetchLimit);
+    }
+    boolean hasNext = likes.size() > limit;
+    List<Like> page = hasNext ? likes.subList(0, limit) : likes;
+    String nextCursor = hasNext ? LikeCursor.of(page.getLast()).encode() : null;
+    return new PageResponse<>(
+        page.stream().map(like -> UserListItem.of(like.getUser(), viewerId)).toList(), nextCursor);
+  }
+
+  /** 削除済みの投稿にはいいねできない（404）。 */
+  private void requireActivePost(long postId) {
+    if (!postRepository.existsActiveById(postId)) {
+      throw new ApiException(ErrorCode.POST_NOT_FOUND);
+    }
+  }
+}

@@ -1,0 +1,106 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
+import { fakeApi, json } from '../../test/fakeApi'
+import { comment, commentsKey, page, post, refresh, renderApp } from '../../test/postFixtures'
+
+/** コメント（F08）の画面テスト。ログインユーザは taro_dev。 */
+
+const taro = { username: 'taro_dev', displayName: 'たろう', avatarUrl: null }
+
+const commentItems = async () =>
+  within(await screen.findByRole('list', { name: 'コメント' })).queryAllByRole('listitem')
+
+describe('S04 コメント（F08）', () => {
+  it('コメントを古い順に表示し、自分のコメントにだけ削除ボタンを出す', async () => {
+    fakeApi({
+      ...refresh,
+      'GET /posts/1': () => json(200, post(1, { commentCount: 2 })),
+      [commentsKey(1)]: () =>
+        page([
+          comment(10, 1, { content: 'fetch join を使うと解決できますよ' }),
+          comment(11, 1, { content: 'ありがとう', author: taro, isMine: true }),
+        ]),
+    })
+    renderApp('/posts/1')
+
+    const items = await commentItems()
+    expect(items).toHaveLength(2)
+    expect(items[0]).toHaveTextContent('fetch join を使うと解決できますよ')
+    expect(within(items[0]).queryByRole('button', { name: '削除' })).toBeNull()
+    expect(within(items[1]).getByRole('button', { name: '削除' })).toBeInTheDocument()
+  })
+
+  it('コメントすると一覧の末尾に追加し、コメント数をサーバの値にする', async () => {
+    const api = fakeApi({
+      ...refresh,
+      'GET /posts/1': () => json(200, post(1)),
+      [commentsKey(1)]: () => page([]),
+      'POST /posts/1/comments': () =>
+        json(201, {
+          comment: comment(20, 1, { content: '試してみます', author: taro, isMine: true }),
+          commentCount: 1,
+        }),
+    })
+    const user = userEvent.setup()
+    renderApp('/posts/1')
+
+    expect(await screen.findByText('まだコメントはありません')).toBeInTheDocument()
+    const textarea = screen.getByRole('textbox', { name: 'コメントの本文' })
+    const submit = screen.getByRole('button', { name: '送信' })
+    // 空のときは送信できない
+    expect(submit).toBeDisabled()
+
+    await user.type(textarea, '試してみます')
+    await user.click(submit)
+
+    const items = await commentItems()
+    expect(items).toHaveLength(1)
+    expect(items[0]).toHaveTextContent('試してみます')
+    expect(screen.getByLabelText('コメント 1件')).toBeInTheDocument()
+    expect(textarea).toHaveValue('')
+    const body = api.calls.find((c) => c.key === 'POST /posts/1/comments')!.init.body
+    expect(JSON.parse(body as string)).toEqual({ content: '試してみます' })
+  })
+
+  it('自分のコメントを削除すると一覧から消え、コメント数が減る', async () => {
+    fakeApi({
+      ...refresh,
+      'GET /posts/1': () => json(200, post(1, { commentCount: 2 })),
+      [commentsKey(1)]: () =>
+        page([comment(10, 1), comment(11, 1, { content: '消す', author: taro, isMine: true })]),
+      'DELETE /comments/11': () => json(200, { postId: 1, commentCount: 1 }),
+    })
+    const user = userEvent.setup()
+    renderApp('/posts/1')
+
+    const items = await commentItems()
+    await user.click(within(items[1]).getByRole('button', { name: '削除' }))
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'このコメントを削除しますか？' })).getByRole(
+        'button',
+        { name: '削除する' },
+      ),
+    )
+
+    await waitFor(async () => expect(await commentItems()).toHaveLength(1))
+    expect(screen.queryByText('消す')).toBeNull()
+    expect(screen.getByLabelText('コメント 1件')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('タイムラインのコメント数を押すと投稿詳細に移る', async () => {
+    fakeApi({
+      ...refresh,
+      'GET /timeline?type=all&limit=20': () => page([post(1, { commentCount: 3 })]),
+      'GET /posts/1': () => json(200, post(1, { commentCount: 3 })),
+      [commentsKey(1)]: () => page([]),
+    })
+    const user = userEvent.setup()
+    renderApp()
+
+    await user.click(await screen.findByRole('link', { name: 'コメント 3件' }))
+
+    expect(await screen.findByRole('textbox', { name: 'コメントの本文' })).toBeInTheDocument()
+  })
+})

@@ -2,10 +2,12 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { getPost } from '../api/posts'
+import { CommentComposer } from '../features/comments/components/CommentComposer'
+import { CommentList } from '../features/comments/components/CommentList'
 import { PostCard } from '../features/posts/components/PostCard'
 import { postKeys } from '../features/posts/queries'
 
-/** S04 投稿詳細（F03）。コメント（F08）は M3 で追加する。 */
+/** S04 投稿詳細（F03・F08）。投稿の下にコメント入力欄とコメント一覧（古い順）を出す。 */
 export function PostDetailPage() {
   const navigate = useNavigate()
   const postId = Number(useParams().postId)
@@ -54,7 +56,11 @@ export function PostDetailPage() {
           </button>
         </div>
       ) : (
-        <PostCard post={query.data} detail onDeleted={() => navigate('/', { replace: true })} />
+        <>
+          <PostCard post={query.data} detail onDeleted={() => navigate('/', { replace: true })} />
+          <CommentComposer postId={postId} />
+          <CommentList postId={postId} />
+        </>
       )}
     </>
   )

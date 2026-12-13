@@ -300,4 +300,4 @@ S07 と同じ行のデザイン。タイトルは「いいねしたユーザ」�
 | `FollowButton` | フォロー状態に応じたボタン | S05, S07, S08, S09, S11 |
 | `LikeButton` | いいねボタンと件数（楽観的更新） | S03, S04, S05 |
 | `PostComposer` | 投稿フォーム（画像選択を含む） | S03 |
-| `InfiniteList` | カーソル方式の無限スクロール | S03, S04, S05, S07, S08, S09, S11 |
+| `InfiniteList` | カーソル方式の無限スクロール（実装では一覧の末尾を `InfiniteScrollFooter` として共通化） | S03, S04, S05, S07, S08, S09, S11 |

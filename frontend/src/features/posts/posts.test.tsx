@@ -1,56 +1,18 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { App } from '../../App'
-import type { Post } from '../../api/posts'
-import { AuthProvider } from '../auth/AuthProvider'
-import { authBody, fakeApi, json } from '../../test/fakeApi'
+import { fakeApi, json } from '../../test/fakeApi'
+import {
+  commentsKey,
+  mine,
+  page,
+  post,
+  refresh,
+  renderApp,
+  TIMELINE,
+} from '../../test/postFixtures'
 
 /** 投稿・タイムライン（F03・F05・F06）の画面テスト。ログインユーザは taro_dev。 */
-
-const TIMELINE = 'GET /timeline?type=all&limit=20'
-const refresh = { 'POST /auth/refresh': () => json(200, authBody()) }
-
-function post(id: number, overrides: Partial<Post> = {}): Post {
-  return {
-    id,
-    content: `投稿${id}`,
-    images: [],
-    author: { username: 'hanako', displayName: 'はなこ', avatarUrl: null },
-    likeCount: 0,
-    commentCount: 0,
-    likedByMe: false,
-    isMine: false,
-    createdAt: new Date(Date.now() - 3 * 60_000).toISOString(),
-    editedAt: null,
-    ...overrides,
-  }
-}
-
-const mine = (id: number, overrides: Partial<Post> = {}) =>
-  post(id, {
-    author: { username: 'taro_dev', displayName: 'たろう', avatarUrl: null },
-    isMine: true,
-    ...overrides,
-  })
-
-const page = (items: Post[], nextCursor: string | null = null) => json(200, { items, nextCursor })
-
-function renderApp(path = '/') {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[path]}>
-        <AuthProvider>
-          <App />
-        </AuthProvider>
-      </MemoryRouter>
-    </QueryClientProvider>,
-  )
-  return queryClient
-}
 
 const articles = () => screen.queryAllByRole('article')
 
@@ -334,6 +296,7 @@ describe('S04 投稿詳細（F03）', () => {
       ...refresh,
       [TIMELINE]: () => page([post(1)]),
       'GET /posts/1': () => json(200, post(1)),
+      [commentsKey(1)]: () => page([]),
     })
     const user = userEvent.setup()
     renderApp()
@@ -360,6 +323,7 @@ describe('S04 投稿詳細（F03）', () => {
     fakeApi({
       ...refresh,
       'GET /posts/3': () => json(200, mine(3)),
+      [commentsKey(3)]: () => page([]),
       'DELETE /posts/3': () => new Response(null, { status: 204 }),
       [TIMELINE]: () => page([]),
     })

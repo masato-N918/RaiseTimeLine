@@ -144,15 +144,56 @@ class TimelineControllerTest {
   }
 
   @Test
+  void showsLikeAndCommentCountsPerViewer() throws Exception {
+    long postId = support.createPostId(taro, "いいね・コメントされる投稿");
+    support.createPostId(taro, "反応のない投稿");
+    support.like(hanako, postId);
+    support.like(support.userToken("jiro"), postId);
+    support.createCommentId(hanako, postId, "コメント1");
+    long deleted = support.createCommentId(hanako, postId, "コメント2（削除）");
+    mockMvc.perform(auth(delete("/api/v1/comments/" + deleted), hanako));
+
+    timeline(hanako, "")
+        .andExpect(jsonPath("$.items[0].likeCount").value(0))
+        .andExpect(jsonPath("$.items[0].commentCount").value(0))
+        .andExpect(jsonPath("$.items[0].likedByMe").value(false))
+        .andExpect(jsonPath("$.items[1].id").value(postId))
+        .andExpect(jsonPath("$.items[1].likeCount").value(2))
+        .andExpect(jsonPath("$.items[1].commentCount").value(1))
+        .andExpect(jsonPath("$.items[1].likedByMe").value(true));
+    // いいね済みかどうかは見ている人ごとに変わる
+    timeline(taro, "").andExpect(jsonPath("$.items[1].likedByMe").value(false));
+  }
+
+  @Test
   void issuesConstantNumberOfQueriesFor20Posts() throws Exception {
-    createPosts(21);
+    List<Long> ids = createPosts(21);
+    // 投稿ごとに、複数のユーザのいいね・コメントを付ける（件数を 1 件ずつ数えると SQL が増える状態にする）
+    long taroId = userId("taro_dev");
+    long hanakoId = userId("hanako");
+    for (long id : ids) {
+      jdbcTemplate.update("INSERT INTO likes (user_id, post_id) VALUES (?, ?)", taroId, id);
+      jdbcTemplate.update("INSERT INTO likes (user_id, post_id) VALUES (?, ?)", hanakoId, id);
+      jdbcTemplate.update(
+          "INSERT INTO comments (post_id, user_id, content) VALUES (?, ?, 'c')", id, hanakoId);
+    }
     Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
     statistics.clear();
 
-    timeline(taro, "").andExpect(jsonPath("$.items", hasSize(20)));
+    timeline(taro, "")
+        .andExpect(jsonPath("$.items", hasSize(20)))
+        .andExpect(jsonPath("$.items[19].likeCount").value(2))
+        .andExpect(jsonPath("$.items[19].commentCount").value(1))
+        .andExpect(jsonPath("$.items[19].likedByMe").value(true));
 
-    // 投稿と投稿者は JOIN FETCH で 1 本。20 件分の SQL が発行されないこと（NFR-12）
-    assertThat(statistics.getPrepareStatementCount()).isLessThanOrEqualTo(2);
+    // ① 投稿＋投稿者（JOIN FETCH）② いいね数・コメント数・いいね済み（IN 句でまとめて 1 本）の 2 本だけ。
+    // 20 件分の SQL が発行されないこと（NFR-12）
+    assertThat(statistics.getPrepareStatementCount()).isEqualTo(2);
+  }
+
+  private long userId(String username) {
+    return jdbcTemplate.queryForObject(
+        "SELECT id FROM users WHERE username = ?", Long.class, username);
   }
 
   // --- 新着件数 ---
