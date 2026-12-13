@@ -31,8 +31,8 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 /**
- * 認証・認可の設定。セッションを持たず（ステートレス）、Authorization: Bearer の JWT で認証する。 登録・ログイン・ヘルスチェック以外の API
- * は認証が必要（NFR-02）。
+ * 認証・認可の設定。セッションを持たず（ステートレス）、Authorization: Bearer の JWT で認証する。 登録・ログイン・トークン再発行・ログアウト・ヘルスチェック以外の
+ * API は認証が必要（NFR-02）。
  */
 @Configuration
 @EnableWebSecurity
@@ -50,7 +50,12 @@ public class SecurityConfig {
         .httpBasic(basic -> basic.disable())
         .logout(logout -> logout.disable())
         .authorizeHttpRequests(auth ->
-            auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login")
+            auth.requestMatchers(
+                    HttpMethod.POST,
+                    "/api/v1/auth/register",
+                    "/api/v1/auth/login",
+                    "/api/v1/auth/refresh",
+                    "/api/v1/auth/logout")
                 .permitAll()
                 .requestMatchers("/actuator/health", "/actuator/health/**")
                 .permitAll()
@@ -117,6 +122,9 @@ public class SecurityConfig {
     config.setAllowedOrigins(properties.allowedOrigins());
     config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
     config.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE));
+    // リフレッシュトークンの Cookie を送受信できるようにする（フロントは credentials: "include"）。
+    // 許可するオリジンを明示しているときだけ有効にできる（"*" とは併用できない）
+    config.setAllowCredentials(true);
     UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
     source.registerCorsConfiguration("/**", config);
     return source;

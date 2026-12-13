@@ -11,7 +11,7 @@
 | 文字コード | UTF-8 |
 | 日時 | ISO 8601 の UTC（例：`2026-12-05T03:00:00Z`）。画面で JST に変換 |
 | JSON のキー | キャメルケース（`likeCount`） |
-| 認証 | `Authorization: Bearer <JWT>`。`/auth/register` と `/auth/login` 以外は必須 |
+| 認証 | `Authorization: Bearer <JWT>`（アクセストークン、15分）。`/auth/register`・`/auth/login`・`/auth/refresh`・`/auth/logout` 以外は必須。リフレッシュトークンは `refresh_token` Cookie（HttpOnly、`Path=/api/v1/auth`）でやり取りする（[F02](02_features/F02_auth.md)） |
 | ユーザの指定 | URL では内部IDではなく `username` を使う。自分自身は `me` |
 | CORS | ローカル開発時のみ `http://localhost:5173` を許可。本番はフロントと API を同じドメインにして CORS 不要にする |
 
@@ -48,7 +48,7 @@
 | `TOO_MANY_IMAGES` | 400 | 画像が5枚以上 |
 | `UNSUPPORTED_IMAGE_TYPE` | 400 | 対応していない画像形式 |
 | `INVALID_CREDENTIALS` | 401 | メールまたはパスワードが違う |
-| `UNAUTHORIZED` | 401 | 未ログイン・トークン不正 |
+| `UNAUTHORIZED` | 401 | 未ログイン・トークン不正（リフレッシュトークンの不明・期限切れ・失効済みも含む） |
 | `FORBIDDEN` | 403 | 権限がない |
 | `USER_NOT_FOUND` / `POST_NOT_FOUND` / `COMMENT_NOT_FOUND` | 404 | データがない |
 | `NOT_FOUND` | 404 | 存在しない URL |
@@ -127,6 +127,8 @@
 | A01 | POST | `/auth/register` | ユーザ登録 | 不要 | [F01](02_features/F01_user_registration.md) |
 | A02 | POST | `/auth/login` | ログイン | 不要 | [F02](02_features/F02_auth.md) |
 | A03 | GET | `/auth/me` | ログイン中のユーザ情報 | 必要 | [F02](02_features/F02_auth.md) |
+| A04 | POST | `/auth/refresh` | アクセストークンの再発行（Cookie のリフレッシュトークンを使う） | 不要（Cookie） | [F02](02_features/F02_auth.md) |
+| A05 | POST | `/auth/logout` | ログアウト（リフレッシュトークンの失効、204） | 不要（Cookie） | [F02](02_features/F02_auth.md) |
 | A10 | POST | `/posts` | 投稿（テキスト・画像、multipart） | 必要 | [F03](02_features/F03_post.md), [F04](02_features/F04_post_image.md) |
 | A11 | GET | `/posts/{postId}` | 投稿1件 | 必要 | [F03](02_features/F03_post.md) |
 | A12 | PATCH | `/posts/{postId}` | 投稿の編集（本人） | 必要 | [F05](02_features/F05_post_edit_delete.md) |

@@ -1,6 +1,7 @@
 package com.example.raisetimeline.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -10,8 +11,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.example.raisetimeline.TestcontainersConfiguration;
 import com.jayway.jsonpath.JsonPath;
+import jakarta.servlet.http.Cookie;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +32,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
 /** 認証 API の結合テスト（F01・F02 の受け入れ条件）。 */
@@ -53,7 +58,7 @@ class AuthControllerTest {
     String body =
         register("taro_dev", "たろう", "taro@example.com", "passw0rd123")
             .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.expiresIn").value(86400))
+            .andExpect(jsonPath("$.expiresIn").value(900))
             .andExpect(jsonPath("$.user.username").value("taro_dev"))
             .andExpect(jsonPath("$.user.displayName").value("たろう"))
             .andExpect(jsonPath("$.user.avatarUrl").doesNotExist())
@@ -151,7 +156,7 @@ class AuthControllerTest {
     login("Taro@Example.com", "passw0rd123")
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.accessToken").isString())
-        .andExpect(jsonPath("$.expiresIn").value(86400))
+        .andExpect(jsonPath("$.expiresIn").value(900))
         .andExpect(jsonPath("$.user.username").value("taro_dev"));
   }
 
@@ -218,6 +223,118 @@ class AuthControllerTest {
         .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
   }
 
+  // --- F02 リフレッシュトークン・ログアウト ---
+
+  @Test
+  void loginSetsHttpOnlyRefreshCookie() throws Exception {
+    register("taro_dev", "たろう", "taro@example.com", "passw0rd123").andExpect(status().isCreated());
+
+    String setCookie =
+        login("taro@example.com", "passw0rd123")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.refreshToken").doesNotExist())
+            .andReturn()
+            .getResponse()
+            .getHeader(HttpHeaders.SET_COOKIE);
+
+    assertThat(setCookie)
+        .startsWith("refresh_token=")
+        .contains("HttpOnly", "SameSite=Strict", "Path=/api/v1/auth", "Max-Age=1209600");
+  }
+
+  @Test
+  void refreshStoresOnlyHashOfToken() throws Exception {
+    String token = refreshCookieOf(registerTaro());
+
+    String stored =
+        jdbcTemplate.queryForObject("SELECT token_hash FROM refresh_tokens", String.class);
+    assertThat(stored).hasSize(64).isNotEqualTo(token);
+  }
+
+  @Test
+  void refreshRotatesTokenAndReturnsNewAccessToken() throws Exception {
+    String oldToken = refreshCookieOf(registerTaro());
+
+    MvcResult result =
+        refresh(oldToken)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.expiresIn").value(900))
+            .andExpect(jsonPath("$.user.username").value("taro_dev"))
+            .andReturn();
+    String newToken = refreshCookieOf(result);
+    String accessToken = JsonPath.read(result.getResponse().getContentAsString(), "$.accessToken");
+
+    assertThat(newToken).isNotEqualTo(oldToken);
+    mockMvc
+        .perform(get("/api/v1/auth/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
+        .andExpect(status().isOk());
+    refresh(newToken).andExpect(status().isOk());
+  }
+
+  @Test
+  void refreshWithoutCookieReturns401() throws Exception {
+    mockMvc
+        .perform(post("/api/v1/auth/refresh"))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+  }
+
+  @Test
+  void refreshWithUnknownTokenReturns401AndClearsCookie() throws Exception {
+    refresh("unknown-token")
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("UNAUTHORIZED"))
+        .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("Max-Age=0")));
+  }
+
+  @Test
+  void refreshWithExpiredTokenReturns401() throws Exception {
+    String token = refreshCookieOf(registerTaro());
+    jdbcTemplate.update("UPDATE refresh_tokens SET expires_at = now() - interval '1 second'");
+
+    refresh(token).andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void reusingRotatedTokenRevokesWholeFamily() throws Exception {
+    String first = refreshCookieOf(registerTaro());
+    String second = refreshCookieOf(refresh(first).andExpect(status().isOk()).andReturn());
+
+    // 一度使ったトークンがもう一度送られた＝盗まれた可能性がある
+    refresh(first).andExpect(status().isUnauthorized());
+
+    // 正規のユーザが持っている最新のトークンも使えなくなる
+    refresh(second).andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void reuseDetectionDoesNotAffectOtherLogins() throws Exception {
+    String first = refreshCookieOf(registerTaro());
+    refresh(first).andExpect(status().isOk());
+    String otherDevice = refreshCookieOf(login("taro@example.com", "passw0rd123").andReturn());
+
+    refresh(first).andExpect(status().isUnauthorized());
+
+    refresh(otherDevice).andExpect(status().isOk());
+  }
+
+  @Test
+  void logoutRevokesTokenAndClearsCookie() throws Exception {
+    String token = refreshCookieOf(registerTaro());
+
+    mockMvc
+        .perform(post("/api/v1/auth/logout").cookie(new Cookie("refresh_token", token)))
+        .andExpect(status().isNoContent())
+        .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("Max-Age=0")));
+
+    refresh(token).andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void logoutWithoutCookieIsNoContent() throws Exception {
+    mockMvc.perform(post("/api/v1/auth/logout")).andExpect(status().isNoContent());
+  }
+
   @Test
   void healthCheckIsPublic() throws Exception {
     mockMvc.perform(get("/actuator/health")).andExpect(status().isOk());
@@ -242,6 +359,27 @@ class AuthControllerTest {
             .formatted(email, password);
     return mockMvc.perform(
         post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(json));
+  }
+
+  private MvcResult registerTaro() throws Exception {
+    return register("taro_dev", "たろう", "taro@example.com", "passw0rd123")
+        .andExpect(status().isCreated())
+        .andReturn();
+  }
+
+  private ResultActions refresh(String refreshToken) throws Exception {
+    return mockMvc.perform(
+        post("/api/v1/auth/refresh").cookie(new Cookie("refresh_token", refreshToken)));
+  }
+
+  private static final Pattern REFRESH_COOKIE = Pattern.compile("refresh_token=([^;]*)");
+
+  private static String refreshCookieOf(MvcResult result) {
+    String setCookie = result.getResponse().getHeader(HttpHeaders.SET_COOKIE);
+    assertThat(setCookie).isNotNull();
+    Matcher m = REFRESH_COOKIE.matcher(setCookie);
+    assertThat(m.find()).isTrue();
+    return m.group(1);
   }
 
   private String issueToken(Instant expiresAt) {

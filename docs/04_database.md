@@ -15,6 +15,7 @@ erDiagram
   users ||--o{ likes : "いいねする"
   users ||--o{ follows : "フォローする(follower)"
   users ||--o{ follows : "フォローされる(followee)"
+  users ||--o{ refresh_tokens : "ログインする"
   posts ||--o{ post_images : "画像を持つ"
   posts ||--o{ comments : "コメントされる"
   posts ||--o{ likes : "いいねされる"
@@ -64,6 +65,15 @@ erDiagram
   follows {
     bigint follower_id PK,FK
     bigint followee_id PK,FK
+    timestamptz created_at
+  }
+  refresh_tokens {
+    bigint id PK
+    bigint user_id FK
+    varchar token_hash UK
+    uuid family_id
+    timestamptz expires_at
+    timestamptz revoked_at
     timestamptz created_at
   }
 ```
@@ -137,6 +147,19 @@ erDiagram
 
 制約：`PRIMARY KEY (follower_id, followee_id)`、`CHECK (follower_id <> followee_id)` … **自分自身のフォローを DB で防ぐ**
 
+### refresh_tokens（リフレッシュトークン、[F02](02_features/F02_auth.md)）
+| カラム | 型 | NULL | 既定値 | 説明 |
+|---|---|---|---|---|
+| id | bigint | × | IDENTITY | 主キー |
+| user_id | bigint | × | | 持ち主（users.id） |
+| token_hash | varchar(64) | × | | トークンの SHA-256（16進64文字）。トークンそのものは保存しない |
+| family_id | uuid | × | | ログイン1回ごとに採番。ローテーションで発行したトークンにも引き継ぐ（再利用検知でまとめて失効する単位） |
+| expires_at | timestamptz | × | | 有効期限（発行から14日） |
+| revoked_at | timestamptz | ○ | | 失効日時。NULL は有効（ローテーション・ログアウト・再利用検知で設定） |
+| created_at | timestamptz | × | `now()` | |
+
+制約：`UNIQUE (token_hash)`、`user_id` は `ON DELETE CASCADE`（ユーザを消したらトークンも消す）
+
 ## 3. インデックス
 
 | テーブル | インデックス | 用途 |
@@ -150,6 +173,9 @@ erDiagram
 | follows | `(follower_id, created_at DESC)` | フォロー中一覧（主キーの先頭列と同じため、主キーで代用してもよい） |
 | users | `lower(username) gin_trgm_ops`（GIN） | ユーザ検索の部分一致（F12） |
 | users | `lower(display_name) gin_trgm_ops`（GIN） | ユーザ検索の部分一致（F12） |
+| refresh_tokens | `(token_hash)`（UNIQUE で兼用） | 送られたトークンの検索 |
+| refresh_tokens | `(family_id)` | 再利用検知時の family 単位の失効 |
+| refresh_tokens | `(user_id)` | ユーザ削除時のカスケード |
 
 ※ 部分インデックス（`WHERE deleted_at IS NULL`）は PostgreSQL の機能。削除済みを含まないので小さく速い。
 
@@ -224,6 +250,19 @@ CREATE INDEX idx_follows_followee ON follows (followee_id, created_at DESC);
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 CREATE INDEX idx_users_username_trgm     ON users USING gin (lower(username) gin_trgm_ops);
 CREATE INDEX idx_users_display_name_trgm ON users USING gin (lower(display_name) gin_trgm_ops);
+
+-- V2: リフレッシュトークン（F02）
+CREATE TABLE refresh_tokens (
+  id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id     bigint      NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash  varchar(64) NOT NULL UNIQUE,
+  family_id   uuid        NOT NULL,
+  expires_at  timestamptz NOT NULL,
+  revoked_at  timestamptz,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX refresh_tokens_family_id_idx ON refresh_tokens (family_id);
+CREATE INDEX refresh_tokens_user_id_idx   ON refresh_tokens (user_id);
 ```
 
 ## 5. 件数の集計方法
@@ -278,4 +317,5 @@ SELECT * FROM post_images WHERE post_id IN (:ids) ORDER BY post_id, sort_order;
 | コメント | 論理削除（`deleted_at`） | 同上 |
 | いいね | 物理削除（DELETE） | 取り消しは頻繁で、履歴を残す必要がない |
 | フォロー | 物理削除（DELETE） | 同上 |
+| リフレッシュトークン | 失効は `revoked_at`、行の削除は将来のバッチ | 再利用検知のため、使用済みのトークンもしばらく残す必要がある |
 | 画像 | 投稿の論理削除時は残す。アイコン変更時は S3 から削除 | |
