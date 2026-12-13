@@ -1,0 +1,21 @@
+@import 'tailwindcss';
+
+/* 色は mock/css/style.css に合わせる */
+@theme {
+  --color-primary: #1d9bf0;
+  --color-primary-dark: #1a8cd8;
+  --color-text: #0f1419;
+  --color-sub: #536471;
+  --color-line: #eff3f4;
+  --color-input: #cfd9de;
+  --color-hover: #f7f9f9;
+  --color-like: #f91880;
+  --color-danger: #f4212e;
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Sans', 'Noto Sans JP', Meiryo,
+    sans-serif;
+}
+
+body {
+  @apply bg-white text-text;
+}

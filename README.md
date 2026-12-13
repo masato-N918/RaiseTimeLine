@@ -19,7 +19,9 @@ X（旧Twitter）のようなテキスト主体のSNSを、**学習目的**で�
 
 詳細は [技術スタック](docs/06_tech_stack.md) を参照。
 
-## ローカルでの起動（バックエンド）
+## ローカルでの起動
+
+### バックエンド
 
 前提：Docker Desktop が起動していること。JDK 25 は手元に無くても、初回ビルド時に Gradle が自動でダウンロードします。
 
@@ -40,6 +42,20 @@ cd backend
 - ヘルスチェック：http://localhost:8080/actuator/health
 - テスト：`./gradlew test`（Testcontainers が PostgreSQL 18 を Docker で起動します）
 - 整形：`./gradlew spotlessApply`（チェックだけなら `spotlessCheck`）
+
+### フロントエンド
+
+前提：Node.js 24（LTS。22.12 以上なら動きます）。バックエンドを起動しておきます。
+
+```bash
+cd frontend
+npm install
+npm run dev   # http://localhost:5173 を開く。/api は Vite が localhost:8080 へ転送する
+```
+
+- テスト：`npm test`（Vitest + React Testing Library）
+- 静的解析：`npm run lint`（ESLint）、整形：`npm run format`（チェックだけなら `format:check`）
+- ビルド：`npm run build`（型チェックも行う）
 
 ## ドキュメント
 
