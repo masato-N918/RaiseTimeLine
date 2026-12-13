@@ -138,7 +138,7 @@
 | A21 | GET | `/timeline/new-count?type=all&since={投稿ID}` | 新着の投稿数（自分の投稿は除く。最大100、新着ボタン用） | 必要 | [F06](02_features/F06_timeline.md) |
 | A30 | PUT | `/posts/{postId}/likes/me` | いいねする | 必要 | [F07](02_features/F07_like.md) |
 | A31 | DELETE | `/posts/{postId}/likes/me` | いいねを取り消す | 必要 | [F07](02_features/F07_like.md) |
-| A32 | GET | `/posts/{postId}/likes` | いいねしたユーザ一覧 | 必要 | [F07](02_features/F07_like.md) |
+| A32 | GET | `/posts/{postId}/likes` | いいねしたユーザ一覧（`isFollowing`・`isFollowedBy` は M6 まで false） | 必要 | [F07](02_features/F07_like.md) |
 | A40 | GET | `/posts/{postId}/comments` | コメント一覧（古い順） | 必要 | [F08](02_features/F08_comment.md) |
 | A41 | POST | `/posts/{postId}/comments` | コメントする | 必要 | [F08](02_features/F08_comment.md) |
 | A42 | DELETE | `/comments/{commentId}` | コメント削除（本人） | 必要 | [F08](02_features/F08_comment.md) |
