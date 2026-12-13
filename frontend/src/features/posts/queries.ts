@@ -4,6 +4,7 @@ import {
   type InfiniteData,
   type QueryClient,
 } from '@tanstack/react-query'
+import { likePost, unlikePost } from '../../api/likes'
 import {
   createPost,
   deletePost,
@@ -13,7 +14,7 @@ import {
   type Post,
 } from '../../api/posts'
 
-/** 投稿・タイムラインのクエリキーと、作成・編集・削除のあとのキャッシュ更新。 */
+/** 投稿・タイムラインのクエリキーと、作成・編集・削除・いいねのあとのキャッシュ更新。 */
 
 export const postKeys = {
   timeline: ['timeline', 'all'] as const,
@@ -50,6 +51,19 @@ function updateTimeline(
       ? { ...data, pages: data.pages.map((page, i) => ({ ...page, items: update(page.items, i) })) }
       : data,
   )
+}
+
+/**
+ * 1 件の投稿を、タイムラインと投稿詳細の両方のキャッシュで書き換える（いいね数・コメント数の反映）。
+ * 同じ投稿が複数の画面に出ていても表示がずれないようにする。
+ */
+export function updatePostEverywhere(
+  queryClient: QueryClient,
+  postId: number,
+  update: (post: Post) => Post,
+) {
+  updateTimeline(queryClient, (items) => items.map((p) => (p.id === postId ? update(p) : p)))
+  queryClient.setQueryData<Post>(postKeys.detail(postId), (post) => (post ? update(post) : post))
 }
 
 /** タイムラインを最新から読み直す（1ページ目だけ取り直す。読み込み済みの全ページは取り直さない）。 */
@@ -92,6 +106,51 @@ export function useDeletePost() {
     onSuccess: (_, postId) => {
       updateTimeline(queryClient, (items) => items.filter((p) => p.id !== postId))
       queryClient.removeQueries({ queryKey: postKeys.detail(postId) })
+    },
+  })
+}
+
+/**
+ * いいね・取り消し（F07）。押した直後に表示を切り替え（楽観的更新／NFR-41）、失敗したら元に戻す。
+ *
+ * 成功したらサーバの件数に合わせる。ただし、その間に同じ投稿をもう一度押していたら、
+ * 後の操作の表示を古い応答で上書きしないよう、最後の操作の応答だけを反映する。
+ */
+export function useToggleLike() {
+  const queryClient = useQueryClient()
+  const mutationKey = ['like'] as const
+  return useMutation({
+    mutationKey,
+    mutationFn: ({ postId, like }: { postId: number; like: boolean }) =>
+      like ? likePost(postId) : unlikePost(postId),
+    onMutate: async ({ postId, like }) => {
+      // 取得中の投稿詳細があれば止める（古い値で楽観的更新を上書きされないように）
+      await queryClient.cancelQueries({ queryKey: postKeys.detail(postId), exact: true })
+      updatePostEverywhere(queryClient, postId, (p) =>
+        p.likedByMe === like
+          ? p
+          : { ...p, likedByMe: like, likeCount: Math.max(0, p.likeCount + (like ? 1 : -1)) },
+      )
+    },
+    onError: (_error, { postId, like }) => {
+      updatePostEverywhere(queryClient, postId, (p) =>
+        p.likedByMe !== like
+          ? p
+          : { ...p, likedByMe: !like, likeCount: Math.max(0, p.likeCount + (like ? -1 : 1)) },
+      )
+    },
+    onSuccess: (status) => {
+      // 同じ投稿へのいいね操作がまだ残っていれば、その応答を待つ
+      const pending = queryClient
+        .getMutationCache()
+        .findAll({ mutationKey, status: 'pending' })
+        .filter((m) => (m.state.variables as { postId: number }).postId === status.postId)
+      if (pending.length > 1) return
+      updatePostEverywhere(queryClient, status.postId, (p) => ({
+        ...p,
+        likeCount: status.likeCount,
+        likedByMe: status.likedByMe,
+      }))
     },
   })
 }

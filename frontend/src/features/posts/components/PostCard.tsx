@@ -1,18 +1,19 @@
 import { useState, type MouseEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import type { Post } from '../../../api/posts'
 import { Avatar } from '../../../components/Avatar'
 import { formatDetail, formatRelative } from '../formatTime'
 import { linkify } from '../linkify'
 import { DeletePostDialog } from './DeletePostDialog'
 import { EditPostDialog } from './EditPostDialog'
+import { LikeButton } from './LikeButton'
 
 /**
  * 投稿カード（S03・S04、F03・F05・F06）。
  *
  * - 本文をクリックすると投稿詳細へ移る（詳細画面では移らない）
  * - 自分の投稿だけ「…」メニュー（編集・削除）を出す
- * - いいね数・コメント数はまだ表示だけ（F07・F08 で操作できるようにする）
+ * - 💬 コメント数を押すと投稿詳細へ移る（F08）。いいねは LikeButton（F07）
  * - 投稿者からプロフィールへのリンク（F11）はプロフィール画面（F09）と一緒に作る
  */
 export function PostCard({
@@ -126,10 +127,14 @@ export function PostCard({
           </p>
         )}
         <div className="mt-2 flex gap-12 text-sm text-sub">
-          <span aria-label={`コメント ${post.commentCount}件`}>💬 {post.commentCount}</span>
-          <span aria-label={`いいね ${post.likeCount}件`}>
-            {post.likedByMe ? '♥' : '♡'} {post.likeCount}
-          </span>
+          <Link
+            to={`/posts/${post.id}`}
+            aria-label={`コメント ${post.commentCount}件`}
+            className="hover:text-primary"
+          >
+            💬 {post.commentCount}
+          </Link>
+          <LikeButton post={post} />
         </div>
       </div>
 
