@@ -48,13 +48,15 @@ public class TimelineController {
     return postService.timeline(Long.parseLong(jwt.getSubject()), cursor, limit);
   }
 
-  /** A21: since（表示中のいちばん新しい投稿 id）より新しい投稿の数。最大 100。 */
+  /** A21: since（最後に取得したタイムラインの先頭の投稿 id）より新しい、他のユーザの投稿の数。最大 100。 自分の投稿は、投稿した時点で画面の一覧に入っているので数えない。 */
   @GetMapping("/new-count")
   public NewPostCountResponse newCount(
+      @AuthenticationPrincipal Jwt jwt,
       @RequestParam(defaultValue = TYPE_ALL) String type,
       @RequestParam @Min(value = 0, message = "since が正しくありません") long since) {
     requireAll(type);
-    return new NewPostCountResponse(postService.countNewerThan(since));
+    return new NewPostCountResponse(
+        postService.countNewerThan(Long.parseLong(jwt.getSubject()), since));
   }
 
   private static void requireAll(String type) {

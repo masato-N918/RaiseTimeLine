@@ -158,17 +158,29 @@ class TimelineControllerTest {
   // --- 新着件数 ---
 
   @Test
-  void newCountCountsActivePostsNewerThanSince() throws Exception {
-    long since = support.createPostId(taro, "表示中のいちばん新しい投稿");
+  void newCountCountsOthersActivePostsNewerThanSince() throws Exception {
+    long since = support.createPostId(taro, "最後に取得したタイムラインの先頭");
     support.createPostId(hanako, "新着1");
     long deleted = support.createPostId(hanako, "新着2（削除）");
-    support.createPostId(taro, "新着3");
+    support.createPostId(taro, "自分の投稿（数えない）");
+    support.createPostId(hanako, "新着3");
     mockMvc.perform(auth(delete("/api/v1/posts/" + deleted), hanako));
 
     newCount(taro, "?since=" + since)
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.count").value(2));
-    newCount(taro, "?since=0").andExpect(jsonPath("$.count").value(3));
+    // はなこから見ると、たろうの投稿だけが新着
+    newCount(hanako, "?since=" + since).andExpect(jsonPath("$.count").value(1));
+  }
+
+  @Test
+  void newCountDoesNotMissOthersPostsBeforeOwnPost() throws Exception {
+    // 一覧の先頭が 10 のとき、はなこが 11、自分が 12 を投稿しても、11 は新着として数える
+    long since = support.createPostId(hanako, "取得済みの先頭");
+    support.createPostId(hanako, "見逃したくない投稿");
+    support.createPostId(taro, "自分の投稿");
+
+    newCount(taro, "?since=" + since).andExpect(jsonPath("$.count").value(1));
   }
 
   @Test

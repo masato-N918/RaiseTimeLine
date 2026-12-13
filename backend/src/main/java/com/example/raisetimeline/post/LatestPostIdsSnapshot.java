@@ -2,11 +2,14 @@ package com.example.raisetimeline.post;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Component;
 
 /**
  * 新着件数（GET /timeline/new-count）のための「最新の有効な投稿 id」のスナップショット。
+ *
+ * <p>見ている本人の投稿は数えない（本人の投稿は、投稿した時点で画面の一覧に入っているため）。
  *
  * <p>新着件数は全員が一定間隔で問い合わせるので、そのたびに DB を読むと利用者数に比例して負荷が増える。そこで最新 {@value #SIZE} 件の id を短い時間 （既定 5
  * 秒）だけメモリに持ち、件数はその中から数える。DB を読むのはサーバ 1 台あたり TTL に 1 回だけになる。
@@ -32,13 +35,17 @@ public class LatestPostIdsSnapshot {
     this.clock = clock;
   }
 
-  /** since より新しい有効な投稿の数（最大 {@value #SIZE}）。 */
-  public int countNewerThan(long since) {
-    long[] ids = current().ids();
-    // ids は新しい順（降順）。since 以下の id が出てきたらそこで終わり
+  /** since より新しい、viewerId 以外のユーザの有効な投稿の数（最大 {@value #SIZE}）。 */
+  public int countNewerThan(long since, long viewerId) {
+    // posts は新しい順（降順）。since 以下の id が出てきたらそこで終わり
     int count = 0;
-    while (count < ids.length && ids[count] > since) {
-      count++;
+    for (LatestPost post : current().posts()) {
+      if (post.id() <= since) {
+        break;
+      }
+      if (post.authorId() != viewerId) {
+        count++;
+      }
     }
     return count;
   }
@@ -55,15 +62,12 @@ public class LatestPostIdsSnapshot {
       if (s != null && clock.instant().isBefore(s.expiresAt())) {
         return s;
       }
-      long[] ids =
-          postRepository.findLatestActiveIds(Limit.of(SIZE)).stream()
-              .mapToLong(Long::longValue)
-              .toArray();
-      s = new Snapshot(ids, clock.instant().plus(properties.newCountTtl()));
+      List<LatestPost> posts = List.copyOf(postRepository.findLatestActive(Limit.of(SIZE)));
+      s = new Snapshot(posts, clock.instant().plus(properties.newCountTtl()));
       snapshot = s;
       return s;
     }
   }
 
-  private record Snapshot(long[] ids, Instant expiresAt) {}
+  private record Snapshot(List<LatestPost> posts, Instant expiresAt) {}
 }

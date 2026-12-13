@@ -1,7 +1,6 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
-import { getTimeline } from '../../../api/posts'
-import { postKeys } from '../queries'
+import { fetchTimelinePage, newPostsSince, postKeys } from '../queries'
 import { NewPostsBanner } from './NewPostsBanner'
 import { PostCard } from './PostCard'
 
@@ -14,7 +13,7 @@ import { PostCard } from './PostCard'
 export function Timeline() {
   const query = useInfiniteQuery({
     queryKey: postKeys.timeline,
-    queryFn: ({ pageParam }) => getTimeline(pageParam),
+    queryFn: ({ pageParam }) => fetchTimelinePage(pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
     // 新しい投稿は自動で一覧に差し込まない（F06 5章）。新着は NewPostsBanner で知らせる
@@ -48,13 +47,20 @@ export function Timeline() {
   }
 
   const posts = query.data.pages.flatMap((page) => page.items)
+  // 投稿が 0 件でも、他のユーザが投稿したら新着ボタンで知らせる
+  const banner = <NewPostsBanner since={newPostsSince(query.data)} />
   if (posts.length === 0) {
-    return <p className="px-4 py-10 text-center text-sub">まだ投稿がありません</p>
+    return (
+      <>
+        {banner}
+        <p className="px-4 py-10 text-center text-sub">まだ投稿がありません</p>
+      </>
+    )
   }
 
   return (
     <>
-      <NewPostsBanner topId={posts[0].id} />
+      {banner}
       {posts.map((post) => (
         <PostCard key={post.id} post={post} />
       ))}

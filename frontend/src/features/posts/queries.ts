@@ -4,7 +4,14 @@ import {
   type InfiniteData,
   type QueryClient,
 } from '@tanstack/react-query'
-import { createPost, deletePost, updatePost, type Page, type Post } from '../../api/posts'
+import {
+  createPost,
+  deletePost,
+  getTimeline,
+  updatePost,
+  type Page,
+  type Post,
+} from '../../api/posts'
 
 /** 投稿・タイムラインのクエリキーと、作成・編集・削除のあとのキャッシュ更新。 */
 
@@ -14,7 +21,25 @@ export const postKeys = {
   detail: (postId: number) => ['post', postId] as const,
 }
 
-export type TimelineData = InfiniteData<Page<Post>, string | undefined>
+/**
+ * タイムラインの 1 ページ。最初のページには、サーバから取得した時点の先頭の投稿 id（fetchedTopId）を持たせる。
+ * 自分の投稿は投稿した時点で一覧の先頭に足すので、新着の基準には「一覧の先頭」ではなくこの値を使う
+ * （一覧の先頭を使うと、自分の投稿より前に入っていた他のユーザの投稿を数えられなくなる）。
+ */
+export type TimelinePage = Page<Post> & { fetchedTopId?: number }
+
+export type TimelineData = InfiniteData<TimelinePage, string | undefined>
+
+/** タイムラインの 1 ページを取得する。最初のページなら fetchedTopId を付ける。 */
+export async function fetchTimelinePage(cursor: string | undefined): Promise<TimelinePage> {
+  const page = await getTimeline(cursor)
+  return cursor === undefined ? { ...page, fetchedTopId: page.items[0]?.id ?? 0 } : page
+}
+
+/** 新着件数の基準（since）。最後にサーバから取得したときの先頭の投稿 id。 */
+export function newPostsSince(data: { pages: TimelinePage[] }): number {
+  return data.pages[0]?.fetchedTopId ?? 0
+}
 
 function updateTimeline(
   queryClient: QueryClient,

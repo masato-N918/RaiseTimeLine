@@ -202,6 +202,46 @@ describe('新着の投稿（F06）', () => {
     expect(screen.queryByRole('button', { name: /新しい投稿/ })).toBeNull()
   })
 
+  it('自分が投稿しても、それより前に入っていた他のユーザの新着を見逃さない', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.spyOn(Math, 'random').mockReturnValue(0.5)
+    const api = fakeApi({
+      ...refresh,
+      [TIMELINE]: () => page([post(10)]),
+      'POST /posts': () => json(201, mine(12, { content: '自分の投稿' })),
+      // 基準は「最後に取得した先頭」の 10 のまま。はなこの 11 が数えられる（自分の 12 はサーバが数えない）
+      'GET /timeline/new-count?type=all&since=10': () => json(200, { count: 1 }),
+    })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    renderApp()
+
+    await screen.findByText('投稿10')
+    await user.type(screen.getByRole('textbox', { name: '投稿の本文' }), '自分の投稿')
+    await user.click(screen.getByRole('button', { name: '投稿' }))
+    await screen.findByText('自分の投稿', { selector: 'p' })
+
+    await act(() => vi.advanceTimersByTimeAsync(30_000))
+
+    expect(await screen.findByRole('button', { name: '↑ 新しい投稿 1件' })).toBeInTheDocument()
+    expect(api.calls.some((c) => c.key.includes('since=12'))).toBe(false)
+  })
+
+  it('投稿が0件のときも新着を知らせる', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.spyOn(Math, 'random').mockReturnValue(0.5)
+    fakeApi({
+      ...refresh,
+      [TIMELINE]: () => page([]),
+      'GET /timeline/new-count?type=all&since=0': () => json(200, { count: 2 }),
+    })
+    renderApp()
+
+    await screen.findByText('まだ投稿がありません')
+    await act(() => vi.advanceTimersByTimeAsync(30_000))
+
+    expect(await screen.findByRole('button', { name: '↑ 新しい投稿 2件' })).toBeInTheDocument()
+  })
+
   it('100件以上は 99+ と表示する', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     vi.spyOn(Math, 'random').mockReturnValue(0.5)

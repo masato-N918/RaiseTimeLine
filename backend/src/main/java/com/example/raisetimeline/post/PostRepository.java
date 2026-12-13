@@ -28,7 +28,9 @@ public interface PostRepository extends JpaRepository<Post, Long> {
           + " where p.deletedAt is null and p.id < :cursor order by p.id desc")
   List<Post> findOlderThan(@Param("cursor") long cursor, Limit limit);
 
-  /** 新着件数用。最新の有効な投稿 id（新しい順）。 */
-  @Query("select p.id from Post p where p.deletedAt is null order by p.id desc")
-  List<Long> findLatestActiveIds(Limit limit);
+  /** 新着件数用。最新の有効な投稿の id と投稿者 id（新しい順）。users との JOIN はしない。 */
+  @Query(
+      "select new com.example.raisetimeline.post.LatestPost(p.id, p.author.id)"
+          + " from Post p where p.deletedAt is null order by p.id desc")
+  List<LatestPost> findLatestActive(Limit limit);
 }

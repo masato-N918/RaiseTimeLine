@@ -84,9 +84,9 @@ public class PostService {
     return new PageResponse<>(assembler.toResponses(page, userId), nextCursor);
   }
 
-  /** since より新しい投稿の数（F06 の新着表示）。DB ではなくメモリのスナップショットから数える。 */
-  public int countNewerThan(long since) {
-    return latestPostIds.countNewerThan(since);
+  /** since より新しい他のユーザの投稿の数（F06 の新着表示）。DB ではなくメモリのスナップショットから数える。 */
+  public int countNewerThan(long userId, long since) {
+    return latestPostIds.countNewerThan(since, userId);
   }
 
   private Post findActive(long postId) {

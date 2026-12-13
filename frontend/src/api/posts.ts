@@ -52,7 +52,7 @@ export function getTimeline(cursor?: string): Promise<Page<Post>> {
   return apiFetch<Page<Post>>(`/timeline?${params}`)
 }
 
-/** A21: since（表示中のいちばん新しい投稿 id）より新しい投稿の数。最大 100。 */
+/** A21: since（最後に取得したタイムラインの先頭の投稿 id）より新しい、他のユーザの投稿の数。最大 100。 */
 export function getNewPostCount(since: number): Promise<{ count: number }> {
   return apiFetch<{ count: number }>(`/timeline/new-count?type=all&since=${since}`)
 }
