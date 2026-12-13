@@ -1,17 +1,15 @@
-import { useAuth } from '../features/auth/authContext'
+import { PostComposer } from '../features/posts/components/PostComposer'
+import { Timeline } from '../features/posts/components/Timeline'
 
-/** S03 タイムライン（仮）。投稿・タイムラインは M2（F03・F06）で作る。 */
+/** S03 タイムライン（F03・F06）。「フォロー中」タブはフォロー機能（F10、M6）と一緒に作る。 */
 export function HomePage() {
-  const { user } = useAuth()
   return (
     <>
-      <h1 className="sticky top-0 border-b border-line bg-white/85 px-4 py-3 text-xl font-bold backdrop-blur">
+      <h1 className="sticky top-0 z-20 border-b border-line bg-white/85 px-4 py-3 text-xl font-bold backdrop-blur">
         ホーム
       </h1>
-      <section className="px-4 py-10 text-center text-sub">
-        <p className="mb-2 text-text">ようこそ、{user?.displayName} さん</p>
-        <p className="text-sm">タイムラインはこれから作ります。</p>
-      </section>
+      <PostComposer />
+      <Timeline />
     </>
   )
 }

@@ -1,0 +1,335 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { App } from '../../App'
+import type { Post } from '../../api/posts'
+import { AuthProvider } from '../auth/AuthProvider'
+import { authBody, fakeApi, json } from '../../test/fakeApi'
+
+/** 投稿・タイムライン（F03・F05・F06）の画面テスト。ログインユーザは taro_dev。 */
+
+const TIMELINE = 'GET /timeline?type=all&limit=20'
+const refresh = { 'POST /auth/refresh': () => json(200, authBody()) }
+
+function post(id: number, overrides: Partial<Post> = {}): Post {
+  return {
+    id,
+    content: `投稿${id}`,
+    images: [],
+    author: { username: 'hanako', displayName: 'はなこ', avatarUrl: null },
+    likeCount: 0,
+    commentCount: 0,
+    likedByMe: false,
+    isMine: false,
+    createdAt: new Date(Date.now() - 3 * 60_000).toISOString(),
+    editedAt: null,
+    ...overrides,
+  }
+}
+
+const mine = (id: number, overrides: Partial<Post> = {}) =>
+  post(id, {
+    author: { username: 'taro_dev', displayName: 'たろう', avatarUrl: null },
+    isMine: true,
+    ...overrides,
+  })
+
+const page = (items: Post[], nextCursor: string | null = null) => json(200, { items, nextCursor })
+
+function renderApp(path = '/') {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[path]}>
+        <AuthProvider>
+          <App />
+        </AuthProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  return queryClient
+}
+
+const articles = () => screen.queryAllByRole('article')
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+describe('S03 投稿フォーム（F03）', () => {
+  it('投稿するとタイムラインの先頭に表示され、フォームが空になる', async () => {
+    const api = fakeApi({
+      ...refresh,
+      [TIMELINE]: () => page([post(1)]),
+      'POST /posts': () => json(201, mine(2, { content: 'こんにちは' })),
+    })
+    const user = userEvent.setup()
+    renderApp()
+
+    await screen.findByText('投稿1')
+    const textarea = screen.getByRole('textbox', { name: '投稿の本文' })
+    await user.type(textarea, 'こんにちは')
+    await user.click(screen.getByRole('button', { name: '投稿' }))
+
+    const first = await screen.findByRole('article', { name: 'たろうさんの投稿' })
+    expect(articles()[0]).toBe(first)
+    expect(within(first).getByText('こんにちは')).toBeInTheDocument()
+    expect(within(first).getByLabelText('いいね 0件')).toBeInTheDocument()
+    expect(within(first).getByLabelText('コメント 0件')).toBeInTheDocument()
+    expect(textarea).toHaveValue('')
+    // multipart（FormData）で送る
+    const body = api.calls.find((c) => c.key === 'POST /posts')!.init.body as FormData
+    expect(body.get('content')).toBe('こんにちは')
+  })
+
+  it('残り文字数を表示し、281文字では投稿ボタンを押せない', async () => {
+    fakeApi({ ...refresh, [TIMELINE]: () => page([]) })
+    renderApp()
+
+    const textarea = await screen.findByRole('textbox', { name: '投稿の本文' })
+    const button = screen.getByRole('button', { name: '投稿' })
+    expect(button).toBeDisabled()
+    expect(screen.getByText('残り 280 文字')).toBeInTheDocument()
+
+    await act(async () => {
+      textarea.focus()
+    })
+    const user = userEvent.setup()
+    await user.click(textarea)
+    await user.paste('あ'.repeat(280))
+    expect(screen.getByText('残り 0 文字')).toBeInTheDocument()
+    expect(button).toBeEnabled()
+
+    await user.type(textarea, 'あ')
+    expect(screen.getByText('残り -1 文字')).toBeInTheDocument()
+    expect(button).toBeDisabled()
+  })
+
+  it('本文の HTML は文字列として表示する', async () => {
+    fakeApi({
+      ...refresh,
+      [TIMELINE]: () => page([post(1, { content: '<script>alert(1)</script>' })]),
+    })
+    renderApp()
+
+    const card = await screen.findByRole('article')
+    expect(within(card).getByText('<script>alert(1)</script>')).toBeInTheDocument()
+    expect(card.querySelector('script')).toBeNull()
+  })
+})
+
+describe('S03 タイムライン（F06）', () => {
+  it('続きを読み込む', async () => {
+    const api = fakeApi({
+      ...refresh,
+      [TIMELINE]: () =>
+        page(
+          Array.from({ length: 20 }, (_, i) => post(25 - i)),
+          '6',
+        ),
+      'GET /timeline?type=all&limit=20&cursor=6': () =>
+        page(Array.from({ length: 5 }, (_, i) => post(5 - i))),
+    })
+    const user = userEvent.setup()
+    renderApp()
+
+    await screen.findByText('投稿25')
+    expect(articles()).toHaveLength(20)
+
+    // jsdom には IntersectionObserver がないので、ボタンで読み込む
+    await user.click(screen.getByRole('button', { name: 'さらに読み込む' }))
+
+    await screen.findByText('投稿1')
+    expect(articles()).toHaveLength(25)
+    expect(api.count('GET /timeline?type=all&limit=20&cursor=6')).toBe(1)
+    expect(screen.queryByRole('button', { name: 'さらに読み込む' })).toBeNull()
+  })
+
+  it('投稿が0件なら案内を出す', async () => {
+    fakeApi({ ...refresh, [TIMELINE]: () => page([]) })
+    renderApp()
+
+    expect(await screen.findByText('まだ投稿がありません')).toBeInTheDocument()
+  })
+
+  it('読み込みに失敗したら再試行できる', async () => {
+    fakeApi({
+      ...refresh,
+      [TIMELINE]: [
+        () => json(500, { code: 'INTERNAL_ERROR', message: 'error' }),
+        () => page([post(1)]),
+      ],
+    })
+    const user = userEvent.setup()
+    renderApp()
+
+    expect(await screen.findByText('読み込みに失敗しました')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '再試行' }))
+
+    expect(await screen.findByText('投稿1')).toBeInTheDocument()
+  })
+})
+
+describe('新着の投稿（F06）', () => {
+  it('新着があればフローティングのボタンを出し、押すと最新を読み込む', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.spyOn(Math, 'random').mockReturnValue(0.5) // ゆらぎ 0 → ちょうど 30 秒
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    const api = fakeApi({
+      ...refresh,
+      [TIMELINE]: [() => page([post(10)]), () => page([post(12), post(11), post(10)])],
+      'GET /timeline/new-count?type=all&since=10': () => json(200, { count: 2 }),
+      'GET /timeline/new-count?type=all&since=12': () => json(200, { count: 0 }),
+    })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    renderApp()
+
+    await screen.findByText('投稿10')
+    // 表示した直後は問い合わせない
+    expect(api.count('GET /timeline/new-count?type=all&since=10')).toBe(0)
+    expect(screen.queryByRole('button', { name: /新しい投稿/ })).toBeNull()
+
+    await act(() => vi.advanceTimersByTimeAsync(30_000))
+
+    const banner = await screen.findByRole('button', { name: '↑ 新しい投稿 2件' })
+    await user.click(banner)
+
+    expect(await screen.findByText('投稿12')).toBeInTheDocument()
+    expect(articles()).toHaveLength(3)
+    expect(window.scrollTo).toHaveBeenCalledWith({ top: 0 })
+    expect(screen.queryByRole('button', { name: /新しい投稿/ })).toBeNull()
+  })
+
+  it('100件以上は 99+ と表示する', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.spyOn(Math, 'random').mockReturnValue(0.5)
+    fakeApi({
+      ...refresh,
+      [TIMELINE]: () => page([post(10)]),
+      'GET /timeline/new-count?type=all&since=10': () => json(200, { count: 100 }),
+    })
+    renderApp()
+
+    await screen.findByText('投稿10')
+    await act(() => vi.advanceTimersByTimeAsync(30_000))
+
+    expect(await screen.findByRole('button', { name: '↑ 新しい投稿 99+件' })).toBeInTheDocument()
+  })
+})
+
+describe('投稿の編集・削除（F05）', () => {
+  it('他人の投稿にはメニューを出さない', async () => {
+    fakeApi({ ...refresh, [TIMELINE]: () => page([post(1), mine(2)]) })
+    renderApp()
+
+    const others = await screen.findByRole('article', { name: 'はなこさんの投稿' })
+    expect(within(others).queryByRole('button', { name: '投稿のメニュー' })).toBeNull()
+    const own = screen.getByRole('article', { name: 'たろうさんの投稿' })
+    expect(within(own).getByRole('button', { name: '投稿のメニュー' })).toBeInTheDocument()
+  })
+
+  it('本文を編集すると「編集済み」と表示される', async () => {
+    const api = fakeApi({
+      ...refresh,
+      [TIMELINE]: () => page([mine(1, { content: '誤字あり' })]),
+      'PATCH /posts/1': () =>
+        json(200, mine(1, { content: '誤字なし', editedAt: new Date().toISOString() })),
+    })
+    const user = userEvent.setup()
+    renderApp()
+
+    await user.click(await screen.findByRole('button', { name: '投稿のメニュー' }))
+    await user.click(screen.getByRole('menuitem', { name: '編集' }))
+    const dialog = screen.getByRole('dialog', { name: '投稿を編集' })
+    const textarea = within(dialog).getByRole('textbox')
+    await user.clear(textarea)
+    await user.type(textarea, '誤字なし')
+    await user.click(within(dialog).getByRole('button', { name: '保存' }))
+
+    expect(await screen.findByText('誤字なし')).toBeInTheDocument()
+    expect(screen.getByText(/編集済み/)).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    const patch = api.calls.find((c) => c.key === 'PATCH /posts/1')!
+    expect(JSON.parse(String(patch.init.body))).toEqual({ content: '誤字なし' })
+  })
+
+  it('削除すると一覧から消える', async () => {
+    fakeApi({
+      ...refresh,
+      [TIMELINE]: () => page([mine(2), post(1)]),
+      'DELETE /posts/2': () => new Response(null, { status: 204 }),
+    })
+    const user = userEvent.setup()
+    renderApp()
+
+    await user.click(await screen.findByRole('button', { name: '投稿のメニュー' }))
+    await user.click(screen.getByRole('menuitem', { name: '削除' }))
+    const dialog = screen.getByRole('dialog', { name: 'この投稿を削除しますか？' })
+    await user.click(within(dialog).getByRole('button', { name: '削除する' }))
+
+    await vi.waitFor(() => expect(articles()).toHaveLength(1))
+    expect(screen.queryByText('投稿2')).toBeNull()
+  })
+
+  it('キャンセルすると削除しない', async () => {
+    const api = fakeApi({ ...refresh, [TIMELINE]: () => page([mine(2)]) })
+    const user = userEvent.setup()
+    renderApp()
+
+    await user.click(await screen.findByRole('button', { name: '投稿のメニュー' }))
+    await user.click(screen.getByRole('menuitem', { name: '削除' }))
+    await user.click(screen.getByRole('button', { name: 'キャンセル' }))
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(articles()).toHaveLength(1)
+    expect(api.count('DELETE /posts/2')).toBe(0)
+  })
+})
+
+describe('S04 投稿詳細（F03）', () => {
+  it('本文をクリックすると投稿詳細に移る', async () => {
+    fakeApi({
+      ...refresh,
+      [TIMELINE]: () => page([post(1)]),
+      'GET /posts/1': () => json(200, post(1)),
+    })
+    const user = userEvent.setup()
+    renderApp()
+
+    await user.click(await screen.findByText('投稿1'))
+
+    expect(await screen.findByRole('heading', { name: '投稿' })).toBeInTheDocument()
+    expect(screen.getByText('投稿1')).toBeInTheDocument()
+  })
+
+  it('削除済みの投稿は「存在しないか、削除されました」と表示する', async () => {
+    fakeApi({
+      ...refresh,
+      'GET /posts/9': () =>
+        json(404, { code: 'POST_NOT_FOUND', message: 'この投稿は存在しないか、削除されました' }),
+    })
+    renderApp('/posts/9')
+
+    expect(await screen.findByText('この投稿は存在しないか、削除されました')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'タイムラインへ' })).toBeInTheDocument()
+  })
+
+  it('詳細画面で削除するとタイムラインに戻る', async () => {
+    fakeApi({
+      ...refresh,
+      'GET /posts/3': () => json(200, mine(3)),
+      'DELETE /posts/3': () => new Response(null, { status: 204 }),
+      [TIMELINE]: () => page([]),
+    })
+    const user = userEvent.setup()
+    renderApp('/posts/3')
+
+    await user.click(await screen.findByRole('button', { name: '投稿のメニュー' }))
+    await user.click(screen.getByRole('menuitem', { name: '削除' }))
+    await user.click(screen.getByRole('button', { name: '削除する' }))
+
+    expect(await screen.findByRole('heading', { name: 'ホーム' })).toBeInTheDocument()
+  })
+})
