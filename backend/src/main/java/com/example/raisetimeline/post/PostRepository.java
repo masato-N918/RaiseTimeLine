@@ -1,5 +1,6 @@
 package com.example.raisetimeline.post;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Limit;
@@ -18,6 +19,10 @@ public interface PostRepository extends JpaRepository<Post, Long> {
   @Query("select p from Post p join fetch p.author where p.id = :id and p.deletedAt is null")
   Optional<Post> findActiveById(@Param("id") long id);
 
+  /** 有効な（削除されていない）投稿があるか。いいね・コメントの前の存在確認に使う（投稿者は読まない）。 */
+  @Query("select count(p) > 0 from Post p where p.id = :id and p.deletedAt is null")
+  boolean existsActiveById(@Param("id") long id);
+
   /** 「すべて」タイムラインの先頭ページ（新しい順）。 */
   @Query("select p from Post p join fetch p.author where p.deletedAt is null order by p.id desc")
   List<Post> findLatest(Limit limit);
@@ -33,4 +38,25 @@ public interface PostRepository extends JpaRepository<Post, Long> {
       "select new com.example.raisetimeline.post.LatestPost(p.id, p.author.id)"
           + " from Post p where p.deletedAt is null order by p.id desc")
   List<LatestPost> findLatestActive(Limit limit);
+
+  /**
+   * 投稿 ID のリストについて、いいね数・コメント数・viewerId がいいね済みかを 1 本の SQL でまとめて取得する。
+   *
+   * <p>投稿 1 件ごとに件数を数えると、タイムライン 20 件で 20 本以上の SQL が発行される（N+1 問題）。投稿 ID の IN 句でまとめることで、件数の取得は何件でも 1
+   * 本になる（NFR-12、docs/04_database.md 5章 ②）。削除済みのコメントは数えない。
+   */
+  @Query(
+      value =
+          """
+          SELECT p.id AS "postId",
+                 (SELECT count(*) FROM likes l WHERE l.post_id = p.id) AS "likeCount",
+                 (SELECT count(*) FROM comments c
+                   WHERE c.post_id = p.id AND c.deleted_at IS NULL) AS "commentCount",
+                 EXISTS (SELECT 1 FROM likes l
+                          WHERE l.post_id = p.id AND l.user_id = :viewerId) AS "likedByMe"
+          FROM posts p
+          WHERE p.id IN (:ids)
+          """,
+      nativeQuery = true)
+  List<PostStats> findStats(@Param("ids") Collection<Long> ids, @Param("viewerId") long viewerId);
 }

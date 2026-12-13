@@ -40,7 +40,8 @@ public final class PostContentPolicy {
     return content;
   }
 
-  static String normalize(String raw) {
+  /** 改行コードを LF にそろえ、前後の空白を除き、3 つ以上続く改行を 2 つにまとめる（コメントでも使う）。 */
+  public static String normalize(String raw) {
     if (raw == null) {
       return "";
     }
