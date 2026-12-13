@@ -1,6 +1,8 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { NavLink, Outlet } from 'react-router'
+import { NavLink, Outlet, useLocation } from 'react-router'
 import { useAuth } from '../features/auth/authContext'
+import { reloadTimeline } from '../features/posts/queries'
 
 /**
  * ログイン後の共通レイアウト（docs/03_screens.md 1章）。
@@ -10,6 +12,16 @@ import { useAuth } from '../features/auth/authContext'
 export function AppLayout() {
   const { user, logout } = useAuth()
   const [pending, setPending] = useState(false)
+  const queryClient = useQueryClient()
+  const location = useLocation()
+
+  // ホームにいるときに「ホーム」を押し直したら、先頭へ戻って最新を読み込む（F06 5章）
+  const onHomeClick = () => {
+    if (location.pathname === '/') {
+      window.scrollTo({ top: 0 })
+      void reloadTimeline(queryClient)
+    }
+  }
 
   const onLogout = async () => {
     setPending(true)
@@ -34,6 +46,7 @@ export function AppLayout() {
           <NavLink
             to="/"
             end
+            onClick={onHomeClick}
             className={({ isActive }) =>
               `rounded-full px-4 py-2 text-lg hover:bg-hover ${isActive ? 'font-bold' : ''}`
             }

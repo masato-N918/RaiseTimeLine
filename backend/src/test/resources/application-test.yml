@@ -8,3 +8,6 @@ spring:
 app:
   jwt:
     secret: test-secret-key-for-unit-tests-only-0123456789
+  # テストどうしで値が混ざらないよう、新着件数は毎回 DB から数える
+  timeline:
+    new-count-ttl: 0s

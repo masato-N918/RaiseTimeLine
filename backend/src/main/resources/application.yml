@@ -23,6 +23,10 @@ app:
     cookie-secure: true
   cors:
     allowed-origins: []
+  timeline:
+    # 新着件数（GET /timeline/new-count）に使う「最新の投稿 id」をメモリに持つ時間。
+    # 全員のポーリングをまとめて受け止め、DB を読むのはサーバ 1 台あたりこの間隔に 1 回にする
+    new-count-ttl: 5s
 
 management:
   endpoints:

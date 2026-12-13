@@ -4,6 +4,7 @@ import { GuestOnly, RequireAuth } from './features/auth/guards'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { PostDetailPage } from './pages/PostDetailPage'
 import { SignupPage } from './pages/SignupPage'
 
 /** 画面のルーティング（docs/03_screens.md 1章）。 */
@@ -17,6 +18,7 @@ export function App() {
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />
+          <Route path="/posts/:postId" element={<PostDetailPage />} />
         </Route>
       </Route>
       <Route path="*" element={<NotFoundPage />} />

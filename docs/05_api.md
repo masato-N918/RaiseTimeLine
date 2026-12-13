@@ -59,6 +59,7 @@
 
 - 上の表にない 4xx（405 Method Not Allowed、415 Unsupported Media Type など）は、HTTP ステータス名（例：`METHOD_NOT_ALLOWED`）を `code` にして同じ形で返す。
 - 本文の JSON が読めない（形式が壊れている）ときは 400 `VALIDATION_ERROR`（`details` は空）。
+- パスやクエリの値が不正（`/posts/abc`、`limit=100`、必須パラメータがない など）なときも 400 `VALIDATION_ERROR`（`details` にパラメータ名）。
 
 ### 1.3 ページング（カーソル方式）
 一覧APIはすべて同じ形です。
@@ -133,7 +134,8 @@
 | A11 | GET | `/posts/{postId}` | 投稿1件 | 必要 | [F03](02_features/F03_post.md) |
 | A12 | PATCH | `/posts/{postId}` | 投稿の編集（本人） | 必要 | [F05](02_features/F05_post_edit_delete.md) |
 | A13 | DELETE | `/posts/{postId}` | 投稿の削除（本人） | 必要 | [F05](02_features/F05_post_edit_delete.md) |
-| A20 | GET | `/timeline?type=all\|following` | タイムライン | 必要 | [F06](02_features/F06_timeline.md) |
+| A20 | GET | `/timeline?type=all\|following` | タイムライン（`following` は M6 まで 400） | 必要 | [F06](02_features/F06_timeline.md) |
+| A21 | GET | `/timeline/new-count?type=all&since={投稿ID}` | 新着の投稿数（自分の投稿は除く。最大100、新着ボタン用） | 必要 | [F06](02_features/F06_timeline.md) |
 | A30 | PUT | `/posts/{postId}/likes/me` | いいねする | 必要 | [F07](02_features/F07_like.md) |
 | A31 | DELETE | `/posts/{postId}/likes/me` | いいねを取り消す | 必要 | [F07](02_features/F07_like.md) |
 | A32 | GET | `/posts/{postId}/likes` | いいねしたユーザ一覧 | 必要 | [F07](02_features/F07_like.md) |

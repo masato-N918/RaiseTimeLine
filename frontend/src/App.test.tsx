@@ -20,19 +20,30 @@ function renderApp(path: string) {
   )
 }
 
+/** ログイン後のホーム画面が読み込むタイムライン（ここでは空）。 */
+const emptyTimeline = {
+  'GET /timeline?type=all&limit=20': () => json(200, { items: [], nextCursor: null }),
+}
+
 const bodyOf = (init: RequestInit) => JSON.parse(String(init.body))
 
 describe('起動時のログイン状態の復元', () => {
   it('リフレッシュトークンが有効なら、ログインしたままタイムラインが見られる', async () => {
-    fakeApi({ 'POST /auth/refresh': () => json(200, authBody()) })
+    fakeApi({
+      ...emptyTimeline,
+      'POST /auth/refresh': () => json(200, authBody()),
+    })
 
     renderApp('/')
 
-    expect(await screen.findByText('ようこそ、たろう さん')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'ホーム' })).toBeInTheDocument()
   })
 
   it('未ログインでタイムラインを開くと、ログイン画面に移る', async () => {
-    fakeApi({ 'POST /auth/refresh': unauthorized })
+    fakeApi({
+      ...emptyTimeline,
+      'POST /auth/refresh': unauthorized,
+    })
 
     renderApp('/')
 
@@ -40,17 +51,21 @@ describe('起動時のログイン状態の復元', () => {
   })
 
   it('ログイン中にログイン・新規登録画面を開くと、タイムラインに移る', async () => {
-    fakeApi({ 'POST /auth/refresh': () => json(200, authBody()) })
+    fakeApi({
+      ...emptyTimeline,
+      'POST /auth/refresh': () => json(200, authBody()),
+    })
 
     renderApp('/signup')
 
-    expect(await screen.findByText('ようこそ、たろう さん')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'ホーム' })).toBeInTheDocument()
   })
 })
 
 describe('S01 ログイン', () => {
   it('正しいメールとパスワードでログインすると、タイムラインが表示される', async () => {
     const api = fakeApi({
+      ...emptyTimeline,
       'POST /auth/refresh': unauthorized,
       'POST /auth/login': () => json(200, authBody()),
     })
@@ -61,13 +76,14 @@ describe('S01 ログイン', () => {
     await user.type(screen.getByLabelText('パスワード'), 'passw0rd123')
     await user.click(screen.getByRole('button', { name: 'ログイン' }))
 
-    expect(await screen.findByText('ようこそ、たろう さん')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'ホーム' })).toBeInTheDocument()
     const login = api.calls.find((c) => c.key === 'POST /auth/login')!
     expect(bodyOf(login.init)).toEqual({ email: 'taro@example.com', password: 'passw0rd123' })
   })
 
   it('メールまたはパスワードが違うと、どちらが違うか伝えずにエラーを出す', async () => {
     fakeApi({
+      ...emptyTimeline,
       'POST /auth/refresh': unauthorized,
       'POST /auth/login': () =>
         json(401, {
@@ -89,7 +105,10 @@ describe('S01 ログイン', () => {
   })
 
   it('未入力なら送信せずに項目ごとのエラーを出す', async () => {
-    const api = fakeApi({ 'POST /auth/refresh': unauthorized })
+    const api = fakeApi({
+      ...emptyTimeline,
+      'POST /auth/refresh': unauthorized,
+    })
     const user = userEvent.setup()
     renderApp('/login')
 
@@ -101,7 +120,10 @@ describe('S01 ログイン', () => {
   })
 
   it('パスワードの表示を切り替えられる', async () => {
-    fakeApi({ 'POST /auth/refresh': unauthorized })
+    fakeApi({
+      ...emptyTimeline,
+      'POST /auth/refresh': unauthorized,
+    })
     const user = userEvent.setup()
     renderApp('/login')
 
@@ -123,6 +145,7 @@ describe('S02 新規登録', () => {
 
   it('登録すると、そのままログイン状態でタイムラインに移る', async () => {
     const api = fakeApi({
+      ...emptyTimeline,
       'POST /auth/refresh': unauthorized,
       'POST /auth/register': () => json(201, authBody()),
     })
@@ -132,7 +155,7 @@ describe('S02 新規登録', () => {
     await fillSignup(user)
     await user.click(screen.getByRole('button', { name: '登録する' }))
 
-    expect(await screen.findByText('ようこそ、たろう さん')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'ホーム' })).toBeInTheDocument()
     const register = api.calls.find((c) => c.key === 'POST /auth/register')!
     // 確認用パスワードはサーバに送らない
     expect(bodyOf(register.init)).toEqual({
@@ -145,6 +168,7 @@ describe('S02 新規登録', () => {
 
   it('ユーザIDが使われていたら、ユーザID欄の下にエラーを出す', async () => {
     fakeApi({
+      ...emptyTimeline,
       'POST /auth/refresh': unauthorized,
       'POST /auth/register': () =>
         json(409, { code: 'USERNAME_TAKEN', message: 'このユーザIDはすでに使われています' }),
@@ -163,6 +187,7 @@ describe('S02 新規登録', () => {
 
   it('サーバの入力チェックのエラーも項目の下に出す（予約語など）', async () => {
     fakeApi({
+      ...emptyTimeline,
       'POST /auth/refresh': unauthorized,
       'POST /auth/register': () =>
         json(400, {
@@ -184,6 +209,7 @@ describe('S02 新規登録', () => {
 describe('ログアウト', () => {
   it('ログアウトするとログイン画面に移る', async () => {
     const api = fakeApi({
+      ...emptyTimeline,
       'POST /auth/refresh': () => json(200, authBody()),
       'POST /auth/logout': () => new Response(null, { status: 204 }),
     })
@@ -200,6 +226,7 @@ describe('ログアウト', () => {
 
   it('通信に失敗しても、ログイン画面に移る', async () => {
     fakeApi({
+      ...emptyTimeline,
       'POST /auth/refresh': () => json(200, authBody()),
       'POST /auth/logout': () => {
         throw new TypeError('Failed to fetch')
@@ -217,7 +244,10 @@ describe('ログアウト', () => {
 })
 
 it('存在しない URL は 404', async () => {
-  fakeApi({ 'POST /auth/refresh': unauthorized })
+  fakeApi({
+    ...emptyTimeline,
+    'POST /auth/refresh': unauthorized,
+  })
 
   renderApp('/no-such-page')
 

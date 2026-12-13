@@ -117,7 +117,9 @@ function withCrossTabLock<T>(task: () => Promise<T>): Promise<T> {
 
 async function send(path: string, { method = 'GET', body, auth = true }: RequestOptions) {
   const headers: Record<string, string> = { Accept: 'application/json' }
-  if (body !== undefined) {
+  // FormData（multipart）のときは Content-Type を付けない（ブラウザが boundary 付きで付ける）
+  const isForm = body instanceof FormData
+  if (body !== undefined && !isForm) {
     headers['Content-Type'] = 'application/json'
   }
   if (auth && accessToken) {
@@ -127,7 +129,7 @@ async function send(path: string, { method = 'GET', body, auth = true }: Request
     return await fetch(BASE_URL + path, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
       // リフレッシュトークンの Cookie を送受信する
       credentials: 'include',
     })
