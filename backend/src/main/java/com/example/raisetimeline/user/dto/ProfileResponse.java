@@ -1,12 +1,13 @@
 package com.example.raisetimeline.user.dto;
 
+import com.example.raisetimeline.follow.ProfileFollowStats;
 import com.example.raisetimeline.user.User;
 import java.time.Instant;
 
 /**
  * プロフィール（GET /api/v1/users/{username}、F09 7章）。
  *
- * <p>followingCount・followerCount・isFollowing・isFollowedBy はフォロー機能（F10、M6）で埋める。それまでは 0 / false。
+ * <p>isFollowing・isFollowedBy は見ている人から見た関係（相手が自分をフォローしていれば isFollowedBy）。
  */
 public record ProfileResponse(
     String username,
@@ -21,7 +22,8 @@ public record ProfileResponse(
     boolean isFollowing,
     boolean isFollowedBy) {
 
-  public static ProfileResponse of(User user, long postCount, long viewerId) {
+  public static ProfileResponse of(
+      User user, long postCount, ProfileFollowStats follow, long viewerId) {
     UserSummary summary = UserSummary.from(user);
     return new ProfileResponse(
         summary.username(),
@@ -30,10 +32,10 @@ public record ProfileResponse(
         summary.avatarUrl(),
         user.getCreatedAt(),
         postCount,
-        0,
-        0,
+        follow.getFollowingCount(),
+        follow.getFollowerCount(),
         user.getId() == viewerId,
-        false,
-        false);
+        follow.getFollowing(),
+        follow.getFollowedBy());
   }
 }

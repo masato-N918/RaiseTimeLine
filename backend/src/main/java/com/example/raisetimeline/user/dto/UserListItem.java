@@ -5,7 +5,8 @@ import com.example.raisetimeline.user.User;
 /**
  * ユーザ一覧オブジェクト（docs/05_api.md 2章。いいねしたユーザ・フォロー中・フォロワー・ユーザ検索で共通）。
  *
- * <p>isFollowing・isFollowedBy はフォロー機能（F10、M6）で埋める。それまでは常に false。
+ * <p>isMe・isFollowing・isFollowedBy は「一覧の持ち主」ではなく「見ている人」から見た関係（F10 7章）。一覧は {@link
+ * com.example.raisetimeline.user.UserListAssembler} でまとめて作る。
  */
 public record UserListItem(
     String username,
@@ -16,7 +17,8 @@ public record UserListItem(
     boolean isFollowing,
     boolean isFollowedBy) {
 
-  public static UserListItem of(User user, long viewerId) {
+  public static UserListItem of(
+      User user, long viewerId, boolean isFollowing, boolean isFollowedBy) {
     UserSummary summary = UserSummary.from(user);
     return new UserListItem(
         summary.username(),
@@ -24,7 +26,7 @@ public record UserListItem(
         summary.avatarUrl(),
         user.getBio(),
         user.getId() == viewerId,
-        false,
-        false);
+        isFollowing,
+        isFollowedBy);
   }
 }

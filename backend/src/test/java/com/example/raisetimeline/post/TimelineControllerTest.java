@@ -124,8 +124,8 @@ class TimelineControllerTest {
   void rejectsInvalidParameters() throws Exception {
     for (String query :
         List.of(
-            "?type=following",
             "?type=unknown",
+            "?type=ALL",
             "?limit=0",
             "?limit=51",
             "?limit=abc",
@@ -191,6 +191,89 @@ class TimelineControllerTest {
     assertThat(statistics.getPrepareStatementCount()).isEqualTo(2);
   }
 
+  // --- 「フォロー中」 ---
+
+  /** 受け入れ条件：A をフォロー、B は未フォローなら、「フォロー中」には自分と A の投稿だけが出る。解除すると消える。 */
+  @Test
+  void followingShowsOwnAndFolloweesPostsOnly() throws Exception {
+    String jiro = support.userToken("jiro");
+    long mine = support.createPostId(taro, "自分の投稿");
+    long followee = support.createPostId(hanako, "フォロー中の人の投稿");
+    support.createPostId(jiro, "フォローしていない人の投稿");
+    long deleted = support.createPostId(hanako, "削除した投稿");
+    mockMvc.perform(auth(delete("/api/v1/posts/" + deleted), hanako));
+    support.follow(taro, "hanako");
+
+    timeline(taro, "?type=following")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items", hasSize(2)))
+        .andExpect(jsonPath("$.items[0].id").value(followee))
+        .andExpect(jsonPath("$.items[1].id").value(mine));
+
+    mockMvc.perform(auth(delete("/api/v1/users/hanako/follow"), taro));
+    timeline(taro, "?type=following")
+        .andExpect(jsonPath("$.items", hasSize(1)))
+        .andExpect(jsonPath("$.items[0].id").value(mine));
+    // 「すべて」は変わらない
+    timeline(taro, "").andExpect(jsonPath("$.items", hasSize(3)));
+  }
+
+  @Test
+  void pagesThroughFollowingTimeline() throws Exception {
+    support.follow(taro, "hanako");
+    List<Long> ids = new ArrayList<>();
+    for (int i = 0; i < 25; i++) {
+      ids.add(support.createPostId(hanako, "はなこ" + i));
+      support.createPostId(support.userToken("other" + i), "他の人" + i);
+    }
+
+    String first =
+        timeline(taro, "?type=following")
+            .andExpect(jsonPath("$.items", hasSize(20)))
+            .andExpect(jsonPath("$.items[0].id").value(ids.get(24)))
+            .andExpect(jsonPath("$.nextCursor").value(ids.get(5).toString()))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String cursor = JsonPath.read(first, "$.nextCursor");
+    timeline(taro, "?type=following&cursor=" + cursor)
+        .andExpect(jsonPath("$.items", hasSize(5)))
+        .andExpect(jsonPath("$.items[4].id").value(ids.get(0)))
+        .andExpect(jsonPath("$.nextCursor").value(nullValue()));
+  }
+
+  @Test
+  void followingTimelineIssuesConstantNumberOfQueries() throws Exception {
+    support.follow(taro, "hanako");
+    for (int i = 0; i < 21; i++) {
+      support.createPostId(hanako, "投稿" + i);
+    }
+    Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+    statistics.clear();
+
+    timeline(taro, "?type=following").andExpect(jsonPath("$.items", hasSize(20)));
+
+    // ① 投稿＋投稿者（フォロー中はサブクエリで絞る）② 件数（IN 句でまとめて）の 2 本だけ
+    assertThat(statistics.getPrepareStatementCount()).isEqualTo(2);
+  }
+
+  @Test
+  void newCountForFollowingCountsOnlyFollowees() throws Exception {
+    String jiro = support.userToken("jiro");
+    support.follow(taro, "hanako");
+    long since = support.createPostId(taro, "取得済みの先頭");
+    support.createPostId(hanako, "フォロー中の人の新着");
+    support.createPostId(jiro, "フォローしていない人の新着");
+    support.createPostId(taro, "自分の投稿（数えない）");
+
+    newCount(taro, "?type=following&since=" + since)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.count").value(1));
+    newCount(taro, "?since=" + since).andExpect(jsonPath("$.count").value(2));
+    // 誰もフォローしていなければ 0
+    newCount(jiro, "?type=following&since=" + since).andExpect(jsonPath("$.count").value(0));
+  }
+
   private long userId(String username) {
     return jdbcTemplate.queryForObject(
         "SELECT id FROM users WHERE username = ?", Long.class, username);
@@ -233,7 +316,7 @@ class TimelineControllerTest {
 
   @Test
   void newCountRejectsInvalidParameters() throws Exception {
-    for (String query : List.of("", "?since=abc", "?since=-1", "?since=0&type=following")) {
+    for (String query : List.of("", "?since=abc", "?since=-1", "?since=0&type=unknown")) {
       newCount(taro, query)
           .andExpect(status().isBadRequest())
           .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));

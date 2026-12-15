@@ -48,6 +48,8 @@ class AuthControllerTest {
 
   @BeforeEach
   void cleanUp() {
+    // follows は users を参照し、posts と違って連鎖削除されないので先に消す
+    jdbcTemplate.update("DELETE FROM follows");
     jdbcTemplate.update("DELETE FROM posts");
     jdbcTemplate.update("DELETE FROM users");
   }
