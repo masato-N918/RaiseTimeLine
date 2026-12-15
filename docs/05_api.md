@@ -134,8 +134,8 @@
 | A11 | GET | `/posts/{postId}` | 投稿1件 | 必要 | [F03](02_features/F03_post.md) |
 | A12 | PATCH | `/posts/{postId}` | 投稿の編集（本人） | 必要 | [F05](02_features/F05_post_edit_delete.md) |
 | A13 | DELETE | `/posts/{postId}` | 投稿の削除（本人） | 必要 | [F05](02_features/F05_post_edit_delete.md) |
-| A20 | GET | `/timeline?type=all\|following` | タイムライン（`following` は M6 まで 400） | 必要 | [F06](02_features/F06_timeline.md) |
-| A21 | GET | `/timeline/new-count?type=all&since={投稿ID}` | 新着の投稿数（自分の投稿は除く。最大100、新着ボタン用） | 必要 | [F06](02_features/F06_timeline.md) |
+| A20 | GET | `/timeline?type=all\|following` | タイムライン | 必要 | [F06](02_features/F06_timeline.md) |
+| A21 | GET | `/timeline/new-count?type=all\|following&since={投稿ID}` | 新着の投稿数（自分の投稿は除く。最大100、新着ボタン用） | 必要 | [F06](02_features/F06_timeline.md) |
 | A30 | PUT | `/posts/{postId}/likes/me` | いいねする | 必要 | [F07](02_features/F07_like.md) |
 | A31 | DELETE | `/posts/{postId}/likes/me` | いいねを取り消す | 必要 | [F07](02_features/F07_like.md) |
 | A32 | GET | `/posts/{postId}/likes` | いいねしたユーザ一覧（`isFollowing`・`isFollowedBy` は M6 まで false） | 必要 | [F07](02_features/F07_like.md) |
