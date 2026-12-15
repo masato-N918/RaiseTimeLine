@@ -2,6 +2,7 @@ import { useState, type MouseEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import type { Post } from '../../../api/posts'
 import { Avatar } from '../../../components/Avatar'
+import { UserLink } from '../../../components/UserLink'
 import { formatDetail, formatRelative } from '../formatTime'
 import { linkify } from '../linkify'
 import { DeletePostDialog } from './DeletePostDialog'
@@ -14,7 +15,7 @@ import { LikeButton } from './LikeButton'
  * - 本文をクリックすると投稿詳細へ移る（詳細画面では移らない）
  * - 自分の投稿だけ「…」メニュー（編集・削除）を出す
  * - 💬 コメント数を押すと投稿詳細へ移る（F08）。いいねは LikeButton（F07）
- * - 投稿者からプロフィールへのリンク（F11）はプロフィール画面（F09）と一緒に作る
+ * - アイコン・表示名・@username を押すと投稿者のプロフィールへ移る（F11）
  */
 export function PostCard({
   post,
@@ -42,12 +43,20 @@ export function PostCard({
       onClick={openDetail}
       className={`flex gap-3 border-b border-line px-4 py-3 ${detail ? '' : 'cursor-pointer hover:bg-hover'}`}
     >
-      <Avatar user={post.author} />
+      <UserLink
+        username={post.author.username}
+        label={`${post.author.displayName}さんのプロフィール`}
+        className="self-start"
+      >
+        <Avatar user={post.author} />
+      </UserLink>
       <div className="min-w-0 flex-1">
         <header className="flex items-start gap-1 text-[15px]">
           <p className="min-w-0 flex-1 truncate">
-            <span className="font-bold">{post.author.displayName}</span>{' '}
-            <span className="text-sub">@{post.author.username}</span>
+            <UserLink username={post.author.username} className="hover:underline">
+              <span className="font-bold">{post.author.displayName}</span>{' '}
+              <span className="text-sub">@{post.author.username}</span>
+            </UserLink>
             {!detail && (
               <>
                 <span className="text-sub"> · </span>

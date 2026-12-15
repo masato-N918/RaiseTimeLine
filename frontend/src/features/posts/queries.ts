@@ -4,6 +4,7 @@ import {
   type InfiniteData,
   type QueryClient,
 } from '@tanstack/react-query'
+import type { UserSummary } from '../../api/client'
 import { likePost, unlikePost } from '../../api/likes'
 import {
   createPost,
@@ -13,6 +14,7 @@ import {
   type Page,
   type Post,
 } from '../../api/posts'
+import { profileKeys } from '../users/keys'
 
 /** 投稿・タイムラインのクエリキーと、作成・編集・削除・いいねのあとのキャッシュ更新。 */
 
@@ -20,7 +22,13 @@ export const postKeys = {
   timeline: ['timeline', 'all'] as const,
   newCount: (since: number) => ['timeline', 'all', 'new-count', since] as const,
   detail: (postId: number) => ['post', postId] as const,
+  /** プロフィール画面のユーザの投稿一覧（F09）。 */
+  allUserPosts: ['user-posts'] as const,
+  userPosts: (username: string) => ['user-posts', username] as const,
 }
+
+/** ユーザの投稿一覧のキャッシュ（タイムラインと違い、fetchedTopId は持たない）。 */
+export type PostListData = InfiniteData<Page<Post>, string | undefined>
 
 /**
  * タイムラインの 1 ページ。最初のページには、サーバから取得した時点の先頭の投稿 id（fetchedTopId）を持たせる。
@@ -42,19 +50,28 @@ export function newPostsSince(data: { pages: TimelinePage[] }): number {
   return data.pages[0]?.fetchedTopId ?? 0
 }
 
-function updateTimeline(
+function mapPages<D extends PostListData>(
+  data: D | undefined,
+  update: (items: Post[], pageIndex: number) => Post[],
+): D | undefined {
+  return data
+    ? { ...data, pages: data.pages.map((page, i) => ({ ...page, items: update(page.items, i) })) }
+    : data
+}
+
+/** タイムラインと、読み込み済みのすべてのユーザの投稿一覧を書き換える。 */
+function updatePostLists(
   queryClient: QueryClient,
   update: (items: Post[], pageIndex: number) => Post[],
 ) {
-  queryClient.setQueryData<TimelineData>(postKeys.timeline, (data) =>
-    data
-      ? { ...data, pages: data.pages.map((page, i) => ({ ...page, items: update(page.items, i) })) }
-      : data,
+  queryClient.setQueryData<TimelineData>(postKeys.timeline, (data) => mapPages(data, update))
+  queryClient.setQueriesData<PostListData>({ queryKey: postKeys.allUserPosts }, (data) =>
+    mapPages(data, update),
   )
 }
 
 /**
- * 1 件の投稿を、タイムラインと投稿詳細の両方のキャッシュで書き換える（いいね数・コメント数の反映）。
+ * 1 件の投稿を、タイムライン・ユーザの投稿一覧・投稿詳細のキャッシュで書き換える（いいね数・コメント数の反映）。
  * 同じ投稿が複数の画面に出ていても表示がずれないようにする。
  */
 export function updatePostEverywhere(
@@ -62,8 +79,31 @@ export function updatePostEverywhere(
   postId: number,
   update: (post: Post) => Post,
 ) {
-  updateTimeline(queryClient, (items) => items.map((p) => (p.id === postId ? update(p) : p)))
+  updatePostLists(queryClient, (items) => items.map((p) => (p.id === postId ? update(p) : p)))
   queryClient.setQueryData<Post>(postKeys.detail(postId), (post) => (post ? update(post) : post))
+}
+
+/**
+ * プロフィールを編集したあと、読み込み済みの投稿・コメントの投稿者の表示名・アイコンを新しくする（F09 受け入れ条件）。
+ * 画面を開き直したときは取り直すので、ここでは今のキャッシュだけ書き換える。
+ */
+export function updateAuthorEverywhere(queryClient: QueryClient, author: UserSummary) {
+  const replace = <T extends { author: UserSummary }>(item: T): T =>
+    item.author.username === author.username ? { ...item, author } : item
+  updatePostLists(queryClient, (items) => items.map(replace))
+  // 投稿詳細（['post', id]）
+  queryClient.setQueriesData<Post>(
+    { predicate: (q) => q.queryKey[0] === 'post' && q.queryKey.length === 2 },
+    (post) => (post ? replace(post) : post),
+  )
+  // コメント一覧（['post', id, 'comments']、comments/queries の commentKeys.list）
+  queryClient.setQueriesData<InfiniteData<Page<{ author: UserSummary }>>>(
+    { predicate: (q) => q.queryKey[0] === 'post' && q.queryKey[2] === 'comments' },
+    (data) =>
+      data
+        ? { ...data, pages: data.pages.map((p) => ({ ...p, items: p.items.map(replace) })) }
+        : data,
+  )
 }
 
 /** タイムラインを最新から読み直す（1ページ目だけ取り直す。読み込み済みの全ページは取り直さない）。 */
@@ -78,9 +118,14 @@ export function useCreatePost() {
     mutationFn: createPost,
     onSuccess: (post) => {
       queryClient.setQueryData(postKeys.detail(post.id), post)
-      updateTimeline(queryClient, (items, i) =>
-        i === 0 && !items.some((p) => p.id === post.id) ? [post, ...items] : items,
+      const prepend = (items: Post[], i: number) =>
+        i === 0 && !items.some((p) => p.id === post.id) ? [post, ...items] : items
+      queryClient.setQueryData<TimelineData>(postKeys.timeline, (data) => mapPages(data, prepend))
+      queryClient.setQueryData<PostListData>(postKeys.userPosts(post.author.username), (data) =>
+        mapPages(data, prepend),
       )
+      // 投稿数を取り直す
+      void queryClient.invalidateQueries({ queryKey: profileKeys.detail(post.author.username) })
     },
   })
 }
@@ -93,7 +138,7 @@ export function useUpdatePost() {
       updatePost(postId, content),
     onSuccess: (post) => {
       queryClient.setQueryData(postKeys.detail(post.id), post)
-      updateTimeline(queryClient, (items) => items.map((p) => (p.id === post.id ? post : p)))
+      updatePostLists(queryClient, (items) => items.map((p) => (p.id === post.id ? post : p)))
     },
   })
 }
@@ -104,8 +149,10 @@ export function useDeletePost() {
   return useMutation({
     mutationFn: (postId: number) => deletePost(postId),
     onSuccess: (_, postId) => {
-      updateTimeline(queryClient, (items) => items.filter((p) => p.id !== postId))
+      updatePostLists(queryClient, (items) => items.filter((p) => p.id !== postId))
       queryClient.removeQueries({ queryKey: postKeys.detail(postId) })
+      // 投稿数を取り直す（削除できるのは自分の投稿だけだが、どのプロフィールかはここでは分からないのでまとめて）
+      void queryClient.invalidateQueries({ queryKey: profileKeys.all })
     },
   })
 }

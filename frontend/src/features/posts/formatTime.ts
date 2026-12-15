@@ -38,3 +38,9 @@ export function formatDetail(iso: string): string {
   const d = jst(new Date(iso))
   return `${d.year}年${d.month}月${d.day}日 ${d.hour}:${d.minute}`
 }
+
+/** プロフィールの登録日：2026年11月（日本時間）。 */
+export function formatYearMonth(iso: string): string {
+  const d = jst(new Date(iso))
+  return `${d.year}年${d.month}月`
+}
