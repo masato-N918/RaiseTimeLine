@@ -78,6 +78,27 @@ class UserControllerTest {
   }
 
   @Test
+  void showsFollowCountsAndRelation() throws Exception {
+    String jiro = support.userToken("jiro");
+    support.follow(taro, "hanako");
+    support.follow(jiro, "hanako");
+    support.follow(hanako, "taro_dev");
+
+    profile(taro, "hanako")
+        .andExpect(jsonPath("$.followingCount").value(1))
+        .andExpect(jsonPath("$.followerCount").value(2))
+        .andExpect(jsonPath("$.isFollowing").value(true))
+        .andExpect(jsonPath("$.isFollowedBy").value(true));
+    // jiro から見ると、はなこはフォロー中だが、はなこからはフォローされていない
+    profile(jiro, "hanako")
+        .andExpect(jsonPath("$.isFollowing").value(true))
+        .andExpect(jsonPath("$.isFollowedBy").value(false));
+    profile(taro, "taro_dev")
+        .andExpect(jsonPath("$.followingCount").value(1))
+        .andExpect(jsonPath("$.followerCount").value(1));
+  }
+
+  @Test
   void showsOwnProfileWithIsMe() throws Exception {
     profile(taro, "taro_dev").andExpect(jsonPath("$.isMe").value(true));
   }

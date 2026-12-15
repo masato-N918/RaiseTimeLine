@@ -33,6 +33,23 @@ public interface PostRepository extends JpaRepository<Post, Long> {
           + " where p.deletedAt is null and p.id < :cursor order by p.id desc")
   List<Post> findOlderThan(@Param("cursor") long cursor, Limit limit);
 
+  /** 「フォロー中」タイムライン（F06）の先頭ページ。自分の投稿とフォロー中ユーザの投稿（新しい順）。 */
+  @Query(
+      "select p from Post p join fetch p.author where p.deletedAt is null"
+          + " and (p.author.id = :viewerId or p.author.id in"
+          + "      (select f.id.followeeId from Follow f where f.id.followerId = :viewerId))"
+          + " order by p.id desc")
+  List<Post> findFollowingLatest(@Param("viewerId") long viewerId, Limit limit);
+
+  /** 「フォロー中」タイムラインの続き（カーソルより古い投稿）。 */
+  @Query(
+      "select p from Post p join fetch p.author where p.deletedAt is null and p.id < :cursor"
+          + " and (p.author.id = :viewerId or p.author.id in"
+          + "      (select f.id.followeeId from Follow f where f.id.followerId = :viewerId))"
+          + " order by p.id desc")
+  List<Post> findFollowingOlderThan(
+      @Param("viewerId") long viewerId, @Param("cursor") long cursor, Limit limit);
+
   /** ユーザの投稿一覧（F09）の先頭ページ（新しい順）。idx_posts_user_active を使う。 */
   @Query(
       "select p from Post p join fetch p.author"

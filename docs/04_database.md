@@ -170,7 +170,7 @@ erDiagram
 | likes | `(post_id, created_at DESC)` | いいね数の集計、いいねしたユーザ一覧 |
 | comments | `(post_id, id) WHERE deleted_at IS NULL` | コメント一覧、コメント数 |
 | follows | `(followee_id, created_at DESC)` | フォロワー一覧、フォロワー数 |
-| follows | `(follower_id, created_at DESC)` | フォロー中一覧（主キーの先頭列と同じため、主キーで代用してもよい） |
+| follows | `(follower_id, created_at DESC)` | フォロー中一覧（フォローした日時の新しい順に並べるため。主キーでも follower_id で絞れるが、並べ替えが要る） |
 | users | `lower(username) gin_trgm_ops`（GIN） | ユーザ検索の部分一致（F12） |
 | users | `lower(display_name) gin_trgm_ops`（GIN） | ユーザ検索の部分一致（F12） |
 | refresh_tokens | `(token_hash)`（UNIQUE で兼用） | 送られたトークンの検索 |
@@ -245,6 +245,7 @@ CREATE TABLE follows (
   CHECK (follower_id <> followee_id)
 );
 CREATE INDEX idx_follows_followee ON follows (followee_id, created_at DESC);
+CREATE INDEX idx_follows_follower ON follows (follower_id, created_at DESC);
 
 -- ユーザ検索（F12）：部分一致を速くする
 CREATE EXTENSION IF NOT EXISTS pg_trgm;

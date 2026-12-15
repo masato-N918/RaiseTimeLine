@@ -1,30 +1,11 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import type { Profile } from '../../api/users'
 import { fakeApi, json } from '../../test/fakeApi'
 import { mine, page, post, refresh, renderApp, TIMELINE } from '../../test/postFixtures'
+import { profile, userPostsKey as postsKey } from '../../test/userFixtures'
 
 /** プロフィール（F09）の画面テスト。ログインユーザは taro_dev（表示名「たろう」）。 */
-
-function profile(username: string, overrides: Partial<Profile> = {}): Profile {
-  return {
-    username,
-    displayName: username === 'taro_dev' ? 'たろう' : 'はなこ',
-    bio: '',
-    avatarUrl: null,
-    createdAt: '2026-11-01T00:00:00Z',
-    postCount: 0,
-    followingCount: 0,
-    followerCount: 0,
-    isMe: username === 'taro_dev',
-    isFollowing: false,
-    isFollowedBy: false,
-    ...overrides,
-  }
-}
-
-const postsKey = (username: string) => `GET /users/${username}/posts?limit=20`
 
 describe('S05 プロフィール（F09）', () => {
   it('他人のプロフィールでは情報と投稿一覧を表示し、編集ボタンは出さない', async () => {

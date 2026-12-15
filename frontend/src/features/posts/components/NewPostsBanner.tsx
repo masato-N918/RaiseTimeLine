@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { getNewPostCount } from '../../../api/posts'
+import { getNewPostCount, type TimelineType } from '../../../api/posts'
 import { postKeys, reloadTimeline } from '../queries'
 
 /** 問い合わせの間隔（30 秒 ± 5 秒）。全員が同じ瞬間に問い合わせないよう、毎回少しずらす。 */
@@ -20,11 +20,11 @@ const MAX_COUNT = 100
  * 負荷対策：画面が裏にあるときは問い合わせない（TanStack Query の既定）、件数が上限に達したら止める、
  * 失敗しても再試行せず次の周期を待つ。サーバ側も最新の投稿 id を数秒キャッシュして答える。
  */
-export function NewPostsBanner({ since }: { since: number }) {
+export function NewPostsBanner({ type, since }: { type: TimelineType; since: number }) {
   const queryClient = useQueryClient()
   const { data } = useQuery({
-    queryKey: postKeys.newCount(since),
-    queryFn: () => getNewPostCount(since),
+    queryKey: postKeys.newCount(type, since),
+    queryFn: () => getNewPostCount(type, since),
     // 表示した直後は 0 件として扱い、すぐには問い合わせない（読み直して since が変わったときも同じ）
     initialData: { count: 0 },
     staleTime: Infinity,
@@ -38,15 +38,15 @@ export function NewPostsBanner({ since }: { since: number }) {
   const count = data.count
 
   const showNewPosts = () => {
-    queryClient.setQueryData(postKeys.newCount(since), { count: 0 })
+    queryClient.setQueryData(postKeys.newCount(type, since), { count: 0 })
     // smooth にすると、読み直しで一覧の高さが変わったときにスクロールが途中で止まるので、すぐに移る
     window.scrollTo({ top: 0 })
-    void reloadTimeline(queryClient)
+    void reloadTimeline(queryClient, type)
   }
 
   return (
-    // 高さ 0 の sticky な入れ物に入れて、一覧を押し下げずに浮かべる
-    <div className="pointer-events-none sticky top-[57px] z-10 flex h-0 justify-center">
+    // 高さ 0 の sticky な入れ物に入れて、一覧を押し下げずに浮かべる（ホームのヘッダ＝見出し＋タブのすぐ下）
+    <div className="pointer-events-none sticky top-[100px] z-10 flex h-0 justify-center">
       <div role="status" aria-live="polite">
         {count > 0 && (
           <button

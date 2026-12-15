@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router'
 import { AppLayout } from './components/AppLayout'
 import { GuestOnly, RequireAuth } from './features/auth/guards'
+import { FollowListPage } from './pages/FollowListPage'
 import { HomePage } from './pages/HomePage'
 import { LikersPage } from './pages/LikersPage'
 import { LoginPage } from './pages/LoginPage'
@@ -24,6 +25,14 @@ export function App() {
           <Route path="/posts/:postId" element={<PostDetailPage />} />
           <Route path="/posts/:postId/likes" element={<LikersPage />} />
           <Route path="/users/:username" element={<ProfilePage />} />
+          <Route
+            path="/users/:username/following"
+            element={<FollowListPage key="following" kind="following" />}
+          />
+          <Route
+            path="/users/:username/followers"
+            element={<FollowListPage key="followers" kind="followers" />}
+          />
           <Route path="/settings/profile" element={<ProfileEditPage />} />
         </Route>
       </Route>

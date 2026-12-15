@@ -1,10 +1,12 @@
 package com.example.raisetimeline.like;
 
 import com.example.raisetimeline.common.ApiException;
+import com.example.raisetimeline.common.CreatedAtIdCursor;
 import com.example.raisetimeline.common.ErrorCode;
 import com.example.raisetimeline.common.dto.PageResponse;
 import com.example.raisetimeline.like.dto.LikeStatusResponse;
 import com.example.raisetimeline.post.PostRepository;
+import com.example.raisetimeline.user.UserListAssembler;
 import com.example.raisetimeline.user.dto.UserListItem;
 import java.util.List;
 import org.springframework.data.domain.Limit;
@@ -17,10 +19,15 @@ public class LikeService {
 
   private final LikeRepository likeRepository;
   private final PostRepository postRepository;
+  private final UserListAssembler userListAssembler;
 
-  public LikeService(LikeRepository likeRepository, PostRepository postRepository) {
+  public LikeService(
+      LikeRepository likeRepository,
+      PostRepository postRepository,
+      UserListAssembler userListAssembler) {
     this.likeRepository = likeRepository;
     this.postRepository = postRepository;
+    this.userListAssembler = userListAssembler;
   }
 
   /** いいねする。いいね済みでも成功し、件数は増えない（冪等）。 */
@@ -49,14 +56,20 @@ public class LikeService {
     if (cursor == null) {
       likes = likeRepository.findLatestByPostId(postId, fetchLimit);
     } else {
-      LikeCursor c = LikeCursor.decode(cursor);
-      likes = likeRepository.findOlderByPostId(postId, c.createdAt(), c.userId(), fetchLimit);
+      CreatedAtIdCursor c = CreatedAtIdCursor.decode(cursor);
+      likes = likeRepository.findOlderByPostId(postId, c.createdAt(), c.id(), fetchLimit);
     }
     boolean hasNext = likes.size() > limit;
     List<Like> page = hasNext ? likes.subList(0, limit) : likes;
-    String nextCursor = hasNext ? LikeCursor.of(page.getLast()).encode() : null;
-    return new PageResponse<>(
-        page.stream().map(like -> UserListItem.of(like.getUser(), viewerId)).toList(), nextCursor);
+    String nextCursor = hasNext ? cursorOf(page.getLast()) : null;
+    // フォロー状態は表示するユーザの id でまとめて取る（N+1 を避ける）
+    List<UserListItem> items =
+        userListAssembler.toItems(page.stream().map(Like::getUser).toList(), viewerId);
+    return new PageResponse<>(items, nextCursor);
+  }
+
+  private static String cursorOf(Like like) {
+    return new CreatedAtIdCursor(like.getCreatedAt(), like.getId().userId()).encode();
   }
 
   /** 削除済みの投稿にはいいねできない（404）。 */

@@ -3,6 +3,7 @@ package com.example.raisetimeline.post;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.function.LongPredicate;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Component;
 
@@ -35,15 +36,25 @@ public class LatestPostIdsSnapshot {
     this.clock = clock;
   }
 
-  /** since より新しい、viewerId 以外のユーザの有効な投稿の数（最大 {@value #SIZE}）。 */
+  /** since より新しい、viewerId 以外のユーザの有効な投稿の数（最大 {@value #SIZE}）。「すべて」タイムライン用。 */
   public int countNewerThan(long since, long viewerId) {
+    return countNewerThan(since, viewerId, authorId -> true);
+  }
+
+  /**
+   * since より新しい、viewerId 以外のユーザの有効な投稿のうち、投稿者が countAuthor に当てはまるものの数（最大 {@value #SIZE}）。
+   *
+   * <p>「フォロー中」では countAuthor にフォロー中のユーザだけを渡す。持っているのは全体の最新 {@value #SIZE}
+   * 件なので、その間に他の人の投稿がたくさんあると、フォロー中の新着を少なめに数えることがある（件数表示だけの話で、一覧には影響しない）。
+   */
+  public int countNewerThan(long since, long viewerId, LongPredicate countAuthor) {
     // posts は新しい順（降順）。since 以下の id が出てきたらそこで終わり
     int count = 0;
     for (LatestPost post : current().posts()) {
       if (post.id() <= since) {
         break;
       }
-      if (post.authorId() != viewerId) {
+      if (post.authorId() != viewerId && countAuthor.test(post.authorId())) {
         count++;
       }
     }

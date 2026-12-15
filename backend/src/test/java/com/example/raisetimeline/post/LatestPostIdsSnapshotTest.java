@@ -61,6 +61,22 @@ class LatestPostIdsSnapshotTest {
   }
 
   @Test
+  void countsOnlyAuthorsMatchingFilter() {
+    // 「フォロー中」：フォロー中のユーザ（OTHER）の投稿だけを数え、フォローしていない人（3）の投稿は数えない
+    long stranger = 3;
+    when(repository.findLatestActive(any(Limit.class)))
+        .thenReturn(
+            List.of(
+                new LatestPost(105, OTHER),
+                new LatestPost(104, stranger),
+                new LatestPost(103, VIEWER),
+                new LatestPost(102, OTHER)));
+
+    assertThat(snapshot.countNewerThan(100, VIEWER, authorId -> authorId == OTHER)).isEqualTo(2);
+    assertThat(snapshot.countNewerThan(100, VIEWER, authorId -> false)).isZero();
+  }
+
+  @Test
   void readsDatabaseOncePerTtl() {
     when(repository.findLatestActive(any(Limit.class))).thenReturn(others(2, 1));
 

@@ -3,16 +3,19 @@ package com.example.raisetimeline.post;
 import com.example.raisetimeline.common.ApiException;
 import com.example.raisetimeline.common.ErrorCode;
 import com.example.raisetimeline.common.dto.PageResponse;
+import com.example.raisetimeline.follow.FollowRepository;
 import com.example.raisetimeline.post.dto.PostResponse;
 import com.example.raisetimeline.user.User;
 import com.example.raisetimeline.user.UserRepository;
 import java.time.Clock;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 投稿（F03）、投稿の編集・削除（F05）、タイムライン「すべて」（F06）。 */
+/** 投稿（F03）、投稿の編集・削除（F05）、タイムライン「すべて」「フォロー中」（F06）。 */
 @Service
 public class PostService {
 
@@ -20,6 +23,7 @@ public class PostService {
   private final UserRepository userRepository;
   private final PostResponseAssembler assembler;
   private final LatestPostIdsSnapshot latestPostIds;
+  private final FollowRepository followRepository;
   private final Clock clock;
 
   public PostService(
@@ -27,11 +31,13 @@ public class PostService {
       UserRepository userRepository,
       PostResponseAssembler assembler,
       LatestPostIdsSnapshot latestPostIds,
+      FollowRepository followRepository,
       Clock clock) {
     this.postRepository = postRepository;
     this.userRepository = userRepository;
     this.assembler = assembler;
     this.latestPostIds = latestPostIds;
+    this.followRepository = followRepository;
     this.clock = clock;
   }
 
@@ -69,15 +75,25 @@ public class PostService {
     findOwn(userId, postId).delete(clock.instant());
   }
 
-  /** 「すべて」タイムライン（F06）。新しい順に limit 件。続きがあれば最後の投稿の id を nextCursor にする。 */
+  /**
+   * タイムライン（F06）。「すべて」は全ユーザ、「フォロー中」は自分とフォロー中ユーザの投稿。新しい順に limit 件。続きがあれば最後の投稿の id を nextCursor にする。
+   */
   @Transactional(readOnly = true)
-  public PageResponse<PostResponse> timeline(long userId, Long cursor, int limit) {
+  public PageResponse<PostResponse> timeline(
+      long userId, TimelineType type, Long cursor, int limit) {
     // 1 件多く取り、続きがあるかを判定する（COUNT は使わない）
     Limit fetchLimit = Limit.of(limit + 1);
     List<Post> posts =
-        cursor == null
-            ? postRepository.findLatest(fetchLimit)
-            : postRepository.findOlderThan(cursor, fetchLimit);
+        switch (type) {
+          case ALL ->
+              cursor == null
+                  ? postRepository.findLatest(fetchLimit)
+                  : postRepository.findOlderThan(cursor, fetchLimit);
+          case FOLLOWING ->
+              cursor == null
+                  ? postRepository.findFollowingLatest(userId, fetchLimit)
+                  : postRepository.findFollowingOlderThan(userId, cursor, fetchLimit);
+        };
     return toPage(posts, limit, userId);
   }
 
@@ -101,9 +117,21 @@ public class PostService {
     return new PageResponse<>(assembler.toResponses(page, viewerId), nextCursor);
   }
 
-  /** since より新しい他のユーザの投稿の数（F06 の新着表示）。DB ではなくメモリのスナップショットから数える。 */
-  public int countNewerThan(long userId, long since) {
-    return latestPostIds.countNewerThan(since, userId);
+  /**
+   * since より新しい他のユーザの投稿の数（F06 の新着表示）。投稿はメモリのスナップショットから数える。
+   *
+   * <p>「フォロー中」は、フォロー中のユーザ id を取り（主キーのインデックスで 1 本）、その人たちの投稿だけを数える。
+   */
+  @Transactional(readOnly = true)
+  public int countNewerThan(long userId, TimelineType type, long since) {
+    if (type == TimelineType.ALL) {
+      return latestPostIds.countNewerThan(since, userId);
+    }
+    Set<Long> followees = new HashSet<>(followRepository.findFolloweeIds(userId));
+    if (followees.isEmpty()) {
+      return 0;
+    }
+    return latestPostIds.countNewerThan(since, userId, followees::contains);
   }
 
   private Post findActive(long postId) {

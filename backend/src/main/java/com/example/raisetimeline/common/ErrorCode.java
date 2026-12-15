@@ -5,6 +5,7 @@ import org.springframework.http.HttpStatus;
 /** API のエラーコード（docs/05_api.md）。 */
 public enum ErrorCode {
   VALIDATION_ERROR(HttpStatus.BAD_REQUEST, "入力内容に誤りがあります"),
+  CANNOT_FOLLOW_SELF(HttpStatus.BAD_REQUEST, "自分自身はフォローできません"),
   INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "メールアドレスまたはパスワードが違います"),
   UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "ログインしてください"),
   FORBIDDEN(HttpStatus.FORBIDDEN, "この操作は許可されていません"),

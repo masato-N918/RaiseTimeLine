@@ -36,6 +36,7 @@ public final class PostApiTestSupport {
   }
 
   public void cleanUp() {
+    jdbcTemplate.update("DELETE FROM follows");
     jdbcTemplate.update("DELETE FROM comments");
     jdbcTemplate.update("DELETE FROM likes");
     jdbcTemplate.update("DELETE FROM posts");
@@ -68,6 +69,11 @@ public final class PostApiTestSupport {
   /** いいねする（PUT /posts/{postId}/likes/me）。 */
   public ResultActions like(String token, long postId) throws Exception {
     return mockMvc.perform(auth(put("/api/v1/posts/" + postId + "/likes/me"), token));
+  }
+
+  /** フォローする（PUT /users/{username}/follow）。 */
+  public ResultActions follow(String token, String username) throws Exception {
+    return mockMvc.perform(auth(put("/api/v1/users/" + username + "/follow"), token));
   }
 
   /** コメントする（POST /posts/{postId}/comments）。 */

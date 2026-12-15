@@ -182,6 +182,24 @@ class LikeControllerTest {
   }
 
   @Test
+  void likersShowFollowStateFromViewer() throws Exception {
+    String jiro = support.userToken("jiro");
+    support.like(hanako, postId);
+    support.like(jiro, postId);
+    // taro は hanako をフォロー、jiro は taro をフォロー
+    support.follow(taro, "hanako");
+    support.follow(jiro, "taro_dev");
+
+    likers(taro, postId, "")
+        .andExpect(jsonPath("$.items[0].username").value("jiro"))
+        .andExpect(jsonPath("$.items[0].isFollowing").value(false))
+        .andExpect(jsonPath("$.items[0].isFollowedBy").value(true))
+        .andExpect(jsonPath("$.items[1].username").value("hanako"))
+        .andExpect(jsonPath("$.items[1].isFollowing").value(true))
+        .andExpect(jsonPath("$.items[1].isFollowedBy").value(false));
+  }
+
+  @Test
   void pagesThroughLikersWithCursor() throws Exception {
     List<String> names = new ArrayList<>();
     for (int i = 0; i < 5; i++) {
@@ -229,8 +247,9 @@ class LikeControllerTest {
 
     likers(taro, postId, "").andExpect(jsonPath("$.items", hasSize(10)));
 
-    // 投稿の存在確認 1 本＋いいねとユーザ（JOIN FETCH）1 本。ユーザごとに SQL が発行されないこと（NFR-12）
-    assertThat(statistics.getPrepareStatementCount()).isEqualTo(2);
+    // 投稿の存在確認 1 本＋いいねとユーザ（JOIN FETCH）1 本＋フォロー関係（IN 句でまとめて）1 本。
+    // ユーザごとに SQL が発行されないこと（NFR-12）
+    assertThat(statistics.getPrepareStatementCount()).isEqualTo(3);
   }
 
   private ResultActions unlike(String token, long id) throws Exception {
