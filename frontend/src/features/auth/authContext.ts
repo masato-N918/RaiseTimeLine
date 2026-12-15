@@ -15,6 +15,8 @@ export type AuthContextValue = {
   login: (input: LoginInput) => Promise<void>
   register: (input: RegisterInput) => Promise<void>
   logout: () => Promise<void>
+  /** プロフィールを編集したあと、サイドメニューなどに出すログインユーザの情報を新しくする（F09）。 */
+  updateUser: (user: UserSummary) => void
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)

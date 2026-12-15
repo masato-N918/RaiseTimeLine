@@ -59,6 +59,22 @@ export function TextInput({ invalid, describedBy, addon, ...props }: InputProps)
   )
 }
 
+type TextAreaProps = ComponentProps<'textarea'> & { invalid?: boolean; describedBy?: string }
+
+/** 複数行の入力欄（プロフィールの自己紹介など）。 */
+export function TextArea({ invalid, describedBy, ...props }: TextAreaProps) {
+  return (
+    <div className={frameClass(invalid)}>
+      <textarea
+        className={`${inputClass} resize-y`}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
+        {...props}
+      />
+    </div>
+  )
+}
+
 /** 表示切替ボタン付きのパスワード欄（S01）。 */
 export function PasswordInput({ invalid, describedBy, ...props }: Omit<InputProps, 'addon'>) {
   const [visible, setVisible] = useState(false)

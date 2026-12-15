@@ -2,6 +2,7 @@ import { useInfiniteQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { getComments, type Comment } from '../../../api/comments'
 import { Avatar } from '../../../components/Avatar'
+import { UserLink } from '../../../components/UserLink'
 import { InfiniteScrollFooter, LoadError } from '../../../components/InfiniteScroll'
 import { formatDetail, formatRelative } from '../../posts/formatTime'
 import { linkify } from '../../posts/linkify'
@@ -55,12 +56,20 @@ function CommentItem({ comment }: { comment: Comment }) {
       aria-label={`${comment.author.displayName}さんのコメント`}
       className="flex gap-3 border-b border-line px-4 py-3"
     >
-      <Avatar user={comment.author} />
+      <UserLink
+        username={comment.author.username}
+        label={`${comment.author.displayName}さんのプロフィール`}
+        className="self-start"
+      >
+        <Avatar user={comment.author} />
+      </UserLink>
       <div className="min-w-0 flex-1">
         <header className="flex items-start gap-1 text-[15px]">
           <p className="min-w-0 flex-1 truncate">
-            <span className="font-bold">{comment.author.displayName}</span>{' '}
-            <span className="text-sub">@{comment.author.username}</span>
+            <UserLink username={comment.author.username} className="hover:underline">
+              <span className="font-bold">{comment.author.displayName}</span>{' '}
+              <span className="text-sub">@{comment.author.username}</span>
+            </UserLink>
             <span className="text-sub"> · </span>
             <time
               dateTime={comment.createdAt}

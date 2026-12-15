@@ -6,6 +6,8 @@ import { LikersPage } from './pages/LikersPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { PostDetailPage } from './pages/PostDetailPage'
+import { ProfileEditPage } from './pages/ProfileEditPage'
+import { ProfilePage } from './pages/ProfilePage'
 import { SignupPage } from './pages/SignupPage'
 
 /** 画面のルーティング（docs/03_screens.md 1章）。 */
@@ -21,6 +23,8 @@ export function App() {
           <Route index element={<HomePage />} />
           <Route path="/posts/:postId" element={<PostDetailPage />} />
           <Route path="/posts/:postId/likes" element={<LikersPage />} />
+          <Route path="/users/:username" element={<ProfilePage />} />
+          <Route path="/settings/profile" element={<ProfileEditPage />} />
         </Route>
       </Route>
       <Route path="*" element={<NotFoundPage />} />

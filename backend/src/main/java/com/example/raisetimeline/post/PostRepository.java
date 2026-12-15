@@ -33,6 +33,24 @@ public interface PostRepository extends JpaRepository<Post, Long> {
           + " where p.deletedAt is null and p.id < :cursor order by p.id desc")
   List<Post> findOlderThan(@Param("cursor") long cursor, Limit limit);
 
+  /** ユーザの投稿一覧（F09）の先頭ページ（新しい順）。idx_posts_user_active を使う。 */
+  @Query(
+      "select p from Post p join fetch p.author"
+          + " where p.author.id = :authorId and p.deletedAt is null order by p.id desc")
+  List<Post> findLatestByAuthor(@Param("authorId") long authorId, Limit limit);
+
+  /** ユーザの投稿一覧（F09）の続き（カーソルより古い投稿）。 */
+  @Query(
+      "select p from Post p join fetch p.author"
+          + " where p.author.id = :authorId and p.deletedAt is null and p.id < :cursor"
+          + " order by p.id desc")
+  List<Post> findOlderByAuthor(
+      @Param("authorId") long authorId, @Param("cursor") long cursor, Limit limit);
+
+  /** プロフィールの投稿数（F09）。削除済みは数えない。 */
+  @Query("select count(p) from Post p where p.author.id = :authorId and p.deletedAt is null")
+  long countActiveByAuthor(@Param("authorId") long authorId);
+
   /** 新着件数用。最新の有効な投稿の id と投稿者 id（新しい順）。users との JOIN はしない。 */
   @Query(
       "select new com.example.raisetimeline.post.LatestPost(p.id, p.author.id)"
