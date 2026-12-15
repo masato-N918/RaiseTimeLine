@@ -43,9 +43,12 @@ export function deletePost(postId: number): Promise<void> {
   return apiFetch<void>(`/posts/${postId}`, { method: 'DELETE' })
 }
 
-/** A20: タイムライン「すべて」。cursor は前回の nextCursor をそのまま送る。 */
-export function getTimeline(cursor?: string): Promise<Page<Post>> {
-  const params = new URLSearchParams({ type: 'all', limit: '20' })
+/** タイムラインの種類（F06）。all＝すべて、following＝自分とフォロー中ユーザ。 */
+export type TimelineType = 'all' | 'following'
+
+/** A20: タイムライン。cursor は前回の nextCursor をそのまま送る。 */
+export function getTimeline(type: TimelineType, cursor?: string): Promise<Page<Post>> {
+  const params = new URLSearchParams({ type, limit: '20' })
   if (cursor) {
     params.set('cursor', cursor)
   }
@@ -53,6 +56,6 @@ export function getTimeline(cursor?: string): Promise<Page<Post>> {
 }
 
 /** A21: since（最後に取得したタイムラインの先頭の投稿 id）より新しい、他のユーザの投稿の数。最大 100。 */
-export function getNewPostCount(since: number): Promise<{ count: number }> {
-  return apiFetch<{ count: number }>(`/timeline/new-count?type=all&since=${since}`)
+export function getNewPostCount(type: TimelineType, since: number): Promise<{ count: number }> {
+  return apiFetch<{ count: number }>(`/timeline/new-count?type=${type}&since=${since}`)
 }

@@ -13,14 +13,15 @@ import {
   updatePost,
   type Page,
   type Post,
+  type TimelineType,
 } from '../../api/posts'
 import { profileKeys } from '../users/keys'
 
 /** 投稿・タイムラインのクエリキーと、作成・編集・削除・いいねのあとのキャッシュ更新。 */
 
 export const postKeys = {
-  timeline: ['timeline', 'all'] as const,
-  newCount: (since: number) => ['timeline', 'all', 'new-count', since] as const,
+  timeline: (type: TimelineType) => ['timeline', type] as const,
+  newCount: (type: TimelineType, since: number) => ['timeline', type, 'new-count', since] as const,
   detail: (postId: number) => ['post', postId] as const,
   /** プロフィール画面のユーザの投稿一覧（F09）。 */
   allUserPosts: ['user-posts'] as const,
@@ -40,8 +41,11 @@ export type TimelinePage = Page<Post> & { fetchedTopId?: number }
 export type TimelineData = InfiniteData<TimelinePage, string | undefined>
 
 /** タイムラインの 1 ページを取得する。最初のページなら fetchedTopId を付ける。 */
-export async function fetchTimelinePage(cursor: string | undefined): Promise<TimelinePage> {
-  const page = await getTimeline(cursor)
+export async function fetchTimelinePage(
+  type: TimelineType,
+  cursor: string | undefined,
+): Promise<TimelinePage> {
+  const page = await getTimeline(type, cursor)
   return cursor === undefined ? { ...page, fetchedTopId: page.items[0]?.id ?? 0 } : page
 }
 
@@ -59,12 +63,18 @@ function mapPages<D extends PostListData>(
     : data
 }
 
-/** タイムラインと、読み込み済みのすべてのユーザの投稿一覧を書き換える。 */
+const TIMELINE_TYPES: TimelineType[] = ['all', 'following']
+
+/** タイムライン（すべて・フォロー中）と、読み込み済みのすべてのユーザの投稿一覧を書き換える。 */
 function updatePostLists(
   queryClient: QueryClient,
   update: (items: Post[], pageIndex: number) => Post[],
 ) {
-  queryClient.setQueryData<TimelineData>(postKeys.timeline, (data) => mapPages(data, update))
+  for (const type of TIMELINE_TYPES) {
+    queryClient.setQueryData<TimelineData>(postKeys.timeline(type), (data) =>
+      mapPages(data, update),
+    )
+  }
   queryClient.setQueriesData<PostListData>({ queryKey: postKeys.allUserPosts }, (data) =>
     mapPages(data, update),
   )
@@ -107,8 +117,8 @@ export function updateAuthorEverywhere(queryClient: QueryClient, author: UserSum
 }
 
 /** タイムラインを最新から読み直す（1ページ目だけ取り直す。読み込み済みの全ページは取り直さない）。 */
-export function reloadTimeline(queryClient: QueryClient) {
-  return queryClient.resetQueries({ queryKey: postKeys.timeline, exact: true })
+export function reloadTimeline(queryClient: QueryClient, type: TimelineType) {
+  return queryClient.resetQueries({ queryKey: postKeys.timeline(type), exact: true })
 }
 
 /** 投稿する。成功したらタイムラインの先頭に追加する（F03 5章）。 */
@@ -120,7 +130,12 @@ export function useCreatePost() {
       queryClient.setQueryData(postKeys.detail(post.id), post)
       const prepend = (items: Post[], i: number) =>
         i === 0 && !items.some((p) => p.id === post.id) ? [post, ...items] : items
-      queryClient.setQueryData<TimelineData>(postKeys.timeline, (data) => mapPages(data, prepend))
+      // 自分の投稿は「すべて」にも「フォロー中」にも出る
+      for (const type of TIMELINE_TYPES) {
+        queryClient.setQueryData<TimelineData>(postKeys.timeline(type), (data) =>
+          mapPages(data, prepend),
+        )
+      }
       queryClient.setQueryData<PostListData>(postKeys.userPosts(post.author.username), (data) =>
         mapPages(data, prepend),
       )

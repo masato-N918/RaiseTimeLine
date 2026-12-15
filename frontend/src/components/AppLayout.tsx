@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { useAuth } from '../features/auth/authContext'
 import { reloadTimeline } from '../features/posts/queries'
+import { timelineTypeOf } from '../features/posts/timelineType'
 
 /**
  * ログイン後の共通レイアウト（docs/03_screens.md 1章）。
@@ -15,11 +16,12 @@ export function AppLayout() {
   const queryClient = useQueryClient()
   const location = useLocation()
 
-  // ホームにいるときに「ホーム」を押し直したら、先頭へ戻って最新を読み込む（F06 5章）
+  const onHome = location.pathname === '/'
+  // ホームにいるときに「ホーム」を押し直したら、今のタブのまま先頭へ戻って最新を読み込む（F06 5章）
   const onHomeClick = () => {
-    if (location.pathname === '/') {
+    if (onHome) {
       window.scrollTo({ top: 0 })
-      void reloadTimeline(queryClient)
+      void reloadTimeline(queryClient, timelineTypeOf(new URLSearchParams(location.search)))
     }
   }
 
@@ -44,7 +46,7 @@ export function AppLayout() {
         <p className="mb-4 px-3 text-xl font-bold text-primary">RaiseTimeLine</p>
         <nav className="flex flex-col gap-1">
           <NavLink
-            to="/"
+            to={onHome ? `/${location.search}` : '/'}
             end
             onClick={onHomeClick}
             className={({ isActive }) =>
