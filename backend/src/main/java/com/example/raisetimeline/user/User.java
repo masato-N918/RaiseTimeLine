@@ -54,6 +54,12 @@ public class User {
     this.passwordHash = passwordHash;
   }
 
+  /** 表示名・自己紹介を変える（F09）。値のチェックは呼び出し元（リクエストの入力チェック）で済ませておく。 */
+  public void updateProfile(String displayName, String bio) {
+    this.displayName = displayName;
+    this.bio = bio;
+  }
+
   public Long getId() {
     return id;
   }

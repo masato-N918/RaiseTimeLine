@@ -9,6 +9,7 @@ public enum ErrorCode {
   UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "ログインしてください"),
   FORBIDDEN(HttpStatus.FORBIDDEN, "この操作は許可されていません"),
   NOT_FOUND(HttpStatus.NOT_FOUND, "指定されたリソースが見つかりません"),
+  USER_NOT_FOUND(HttpStatus.NOT_FOUND, "このユーザは存在しません"),
   POST_NOT_FOUND(HttpStatus.NOT_FOUND, "この投稿は存在しないか、削除されました"),
   COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "このコメントは存在しないか、削除されました"),
   USERNAME_TAKEN(HttpStatus.CONFLICT, "このユーザIDはすでに使われています"),

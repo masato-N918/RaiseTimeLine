@@ -78,10 +78,27 @@ public class PostService {
         cursor == null
             ? postRepository.findLatest(fetchLimit)
             : postRepository.findOlderThan(cursor, fetchLimit);
+    return toPage(posts, limit, userId);
+  }
+
+  /** あるユーザの投稿一覧（F09）。タイムラインと同じく新しい順に limit 件。 */
+  @Transactional(readOnly = true)
+  public PageResponse<PostResponse> postsByAuthor(
+      long viewerId, long authorId, Long cursor, int limit) {
+    Limit fetchLimit = Limit.of(limit + 1);
+    List<Post> posts =
+        cursor == null
+            ? postRepository.findLatestByAuthor(authorId, fetchLimit)
+            : postRepository.findOlderByAuthor(authorId, cursor, fetchLimit);
+    return toPage(posts, limit, viewerId);
+  }
+
+  /** limit + 1 件取った結果から 1 ページを作る。続きがあれば最後の投稿の id を nextCursor にする。 */
+  private PageResponse<PostResponse> toPage(List<Post> posts, int limit, long viewerId) {
     boolean hasNext = posts.size() > limit;
     List<Post> page = hasNext ? posts.subList(0, limit) : posts;
     String nextCursor = hasNext ? page.getLast().getId().toString() : null;
-    return new PageResponse<>(assembler.toResponses(page, userId), nextCursor);
+    return new PageResponse<>(assembler.toResponses(page, viewerId), nextCursor);
   }
 
   /** since より新しい他のユーザの投稿の数（F06 の新着表示）。DB ではなくメモリのスナップショットから数える。 */
