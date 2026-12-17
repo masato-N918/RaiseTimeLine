@@ -71,7 +71,7 @@ sequenceDiagram
 - 21件目が取れたら「続きあり」と判断し、20件目のIDを `nextCursor` にする。
 
 ## 7. API
-> 実装メモ：`type` は `all`・`following` のどちらか（それ以外は 400 `VALIDATION_ERROR`）。`following` は M6（Issue #17）で追加した。画面のタブは URL（`/?tab=following`）に持つので、プロフィールから戻っても同じタブに戻る。`images` は M4 まで空。
+> 実装メモ：`type` は `all`・`following` のどちらか（それ以外は 400 `VALIDATION_ERROR`）。`following` は M6（Issue #17）で追加した。画面のタブは URL（`/?tab=following`）に持つので、プロフィールから戻っても同じタブに戻る。`images` は F04（Issue #21）で、投稿 id の IN 句でまとめて取得するようにした。
 
 ### `GET /api/v1/timeline?type=all&cursor=981&limit=20`（認証必要）
 レスポンス（200）：

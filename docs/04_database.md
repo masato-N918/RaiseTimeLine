@@ -297,7 +297,7 @@ WHERE p.id IN (:ids);
 SELECT * FROM post_images WHERE post_id IN (:ids) ORDER BY post_id, sort_order;
 ```
 - JPA では ①を JPQL（`JOIN FETCH`）、②③を `IN` 句のクエリまたは DTO 射影で実装する。
-- 実装：② は `PostRepository#findStats`（ネイティブクエリ＋インターフェース射影 `PostStats`）で、`PostResponseAssembler` が投稿の一覧につき 1 回だけ呼ぶ。`Post` エンティティには `likes`・`comments` のコレクションを持たせない（`post.getLikes().size()` のような 1 件ごとの読み込みを作らないため）。タイムライン 20 件で SQL が 2 本であることを `TimelineControllerTest` で確かめている。
+- 実装：② は `PostRepository#findStats`（ネイティブクエリ＋インターフェース射影 `PostStats`）で、`PostResponseAssembler` が投稿の一覧につき 1 回だけ呼ぶ。`Post` エンティティには `likes`・`comments` のコレクションを持たせない（`post.getLikes().size()` のような 1 件ごとの読み込みを作らないため）。③ は `PostImageRepository#findByPostIds` で、同じく 1 回だけ呼ぶ。タイムライン 20 件で SQL が 3 本（①〜③）であることを `TimelineControllerTest` で確かめている。
 
 ### 方式B：カウンタを持つ（比較用・発展課題）
 `posts` に `like_count` / `comment_count` カラムを追加し、いいね・コメントのたびに `UPDATE posts SET like_count = like_count + 1` で増減する。
