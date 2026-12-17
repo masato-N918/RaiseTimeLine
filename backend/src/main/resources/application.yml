@@ -29,11 +29,13 @@ app:
     cookie-secure: true
   cors:
     allowed-origins: []
-  # 画像の保存先（docs/06_tech_stack.md 5章）。本番は Amazon S3 を IAM ロールで使い、画像は CloudFront から配信する
+  # 画像の保存先（docs/06_tech_stack.md 6章）。Amazon S3 を IAM ロール（ローカルは AWS CLI の設定）で使う。
+  # IMAGE_BASE_URL（本番の CloudFront）を指定すればその URL、指定しなければ署名付き URL で画像を表示する
   storage:
     region: ${S3_REGION:ap-northeast-1}
     bucket: ${S3_BUCKET}
-    public-base-url: ${IMAGE_BASE_URL}
+    public-base-url: ${IMAGE_BASE_URL:}
+    presigned-url-ttl: 12h
   timeline:
     # 新着件数（GET /timeline/new-count）に使う「最新の投稿 id」をメモリに持つ時間。
     # 全員のポーリングをまとめて受け止め、DB を読むのはサーバ 1 台あたりこの間隔に 1 回にする

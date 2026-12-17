@@ -14,7 +14,7 @@ X（旧Twitter）のようなテキスト主体のSNSを、**学習目的**で�
 | フロントエンド | React 19 + TypeScript + Vite |
 | バックエンド | Java 25 + Spring Boot 4.1（REST API） |
 | DB | PostgreSQL 18 |
-| 画像ストレージ | Amazon S3（ローカルは S3 互換の SeaweedFS） |
+| 画像ストレージ | Amazon S3（ローカル開発も開発用バケットを使う。画像は署名付き URL で表示） |
 | インフラ（予定） | AWS：ALB / EC2 / RDS / S3 |
 
 詳細は [技術スタック](docs/06_tech_stack.md) を参照。
@@ -24,13 +24,24 @@ X（旧Twitter）のようなテキスト主体のSNSを、**学習目的**で�
 ### バックエンド
 
 前提：Docker Desktop が起動していること。JDK 25 は手元に無くても、初回ビルド時に Gradle が自動でダウンロードします。
+画像は Amazon S3 に保存するので、AWS CLI で認証できること（`aws sts get-caller-identity` が通る）と、開発用バケットが必要です。
 
 ```bash
+# 0. 開発用の S3 バケットを作る（初回だけ。名前は全世界で一意にする。非公開・暗号化あり）
+#    ※ AWS の料金が発生します。使い終わったら下の「開発用バケットの削除」で消してください
+BUCKET=raisetimeline-images-dev-$(openssl rand -hex 4)
+aws s3api create-bucket --bucket $BUCKET --region ap-northeast-1 \
+  --create-bucket-configuration LocationConstraint=ap-northeast-1
+aws s3api put-public-access-block --bucket $BUCKET --public-access-block-configuration \
+  BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+aws s3api put-bucket-encryption --bucket $BUCKET --server-side-encryption-configuration \
+  '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"}}]}'
+
 # 1. 環境変数ファイルを作る（.env は Git 管理外）
 cp .env.example .env
-#    POSTGRES_PASSWORD と JWT_SECRET（32バイト以上。例：openssl rand -base64 48）、S3_SECRET_KEY を設定する
+#    POSTGRES_PASSWORD と JWT_SECRET（32バイト以上。例：openssl rand -base64 48）、S3_BUCKET（上で作ったバケット名）を設定する
 
-# 2. PostgreSQL と S3 互換ストレージ（SeaweedFS、バケットも自動で作る）を起動する
+# 2. PostgreSQL を起動する
 docker compose up -d
 
 # 3. バックエンドを起動する（http://localhost:8080、起動時に Flyway がテーブルを作る）
@@ -40,8 +51,9 @@ cd backend
 
 - API の確認：Swagger UI（http://localhost:8080/swagger-ui.html、local プロファイルのみ）
 - ヘルスチェック：http://localhost:8080/actuator/health
-- テスト：`./gradlew test`（Testcontainers が PostgreSQL 18 と SeaweedFS を Docker で起動します）
-- 保存された画像：http://localhost:8888/buckets/raisetimeline-images/ （SeaweedFS のファイラの画面）
+- テスト：`./gradlew test`（Testcontainers が PostgreSQL 18 と S3 互換の SeaweedFS を Docker で起動します。AWS にはつながりません）
+- 保存された画像：`aws s3 ls s3://$S3_BUCKET --recursive`
+- 開発用バケットの削除（中の画像ごと消える）：`aws s3 rb s3://$S3_BUCKET --force`
 - 整形：`./gradlew spotlessApply`（チェックだけなら `spotlessCheck`）
 
 ### フロントエンド

@@ -159,25 +159,26 @@ flowchart LR
     subgraph Compose[Docker Compose]
       App[backend<br/>Spring Boot<br/>localhost:8080]
       PG[(postgres:18<br/>localhost:5432)]
-      S3L[(S3 互換ストレージ<br/>SeaweedFS<br/>S3 API :8333 / ファイラ :8888)]
     end
+  end
+  subgraph AWS[AWS ap-northeast-1]
+    S3D[(S3 開発用バケット<br/>非公開)]
   end
   Browser --> Vite
   Vite -->|"/api/* をプロキシ"| App
   App --> PG
-  App -->|AWS SDK（接続先だけ変更）| S3L
-  Browser -->|画像表示| S3L
+  App -->|AWS SDK（AWS CLI の認証情報）| S3D
+  Browser -->|"画像表示（署名付き URL）"| S3D
 ```
 
 - Vite の `server.proxy` で `/api` を `localhost:8080` へ転送し、本番と同じく同一オリジンで動かす。
-- バックエンドは IDE から直接起動してもよい（DB と S3 互換ストレージだけ Docker で起動）。
+- バックエンドは IDE から直接起動してもよい（DB だけ Docker で起動）。
+- 画像はローカル開発でも本物の S3（開発用バケット）に保存する。バケットは非公開のままにし、API が返す署名付き URL で表示する（本番は CloudFront）。AWS の料金が発生するので、使わなくなったらバケットを削除する（README 参照）。
 - `docker-compose.yml` の構成：
 
 | サービス | イメージ | ポート | 備考 |
 |---|---|---|---|
 | postgres | `postgres:18` | 5432 | データはボリュームに保存 |
-| storage | `chrislusf/seaweedfs`（S3 互換ストレージ） | 8333（S3 API）, 8888（ファイラの画面） | アプリは `.env` のアクセスキーで読み書き。匿名は読み取りだけ許可（ブラウザが `<img>` で直接読むため。本番のバケットは非公開） |
-| storage-init | 同上 | — | 起動時にバケット `raisetimeline-images` を作成して終了 |
 | backend（未作成） | ローカルでビルド | 8080 | `SPRING_PROFILES_ACTIVE=local`。今は IDE か `./gradlew bootRun` で起動する |
 
 ---
@@ -190,7 +191,7 @@ flowchart LR
 | 入口・HTTPS | なし（HTTP） | CloudFront + ALB（ACM 証明書） |
 | アプリ | Docker / IDE | EC2 上の Docker |
 | DB | postgres:18 コンテナ | RDS for PostgreSQL 18 |
-| 画像 | S3 互換ストレージ | S3 + CloudFront |
+| 画像 | S3（開発用バケット）＋署名付き URL | S3 + CloudFront |
 | 秘密情報 | `.env` | Parameter Store |
 | ログ | コンソール | CloudWatch Logs |
 

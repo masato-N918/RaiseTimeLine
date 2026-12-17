@@ -8,8 +8,9 @@ import org.springframework.stereotype.Component;
 import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
-/** AWS SDK で S3（ローカルは S3 互換ストレージ）に画像を保存する。 */
+/** AWS SDK で S3 に画像を保存する。URL は CloudFront（publicBaseUrl）か、期限付きの署名付き URL で返す（StorageProperties）。 */
 @Component
 public class S3ImageStorage implements ImageStorage {
 
@@ -19,10 +20,12 @@ public class S3ImageStorage implements ImageStorage {
   private static final String CACHE_CONTROL = "public, max-age=31536000, immutable";
 
   private final S3Client s3;
+  private final S3Presigner presigner;
   private final StorageProperties properties;
 
-  public S3ImageStorage(S3Client s3, StorageProperties properties) {
+  public S3ImageStorage(S3Client s3, S3Presigner presigner, StorageProperties properties) {
     this.s3 = s3;
+    this.presigner = presigner;
     this.properties = properties;
   }
 
@@ -54,6 +57,18 @@ public class S3ImageStorage implements ImageStorage {
 
   @Override
   public String urlFor(String key) {
-    return key == null ? null : properties.publicBaseUrl() + "/" + key;
+    if (key == null) {
+      return null;
+    }
+    if (!properties.usesPresignedUrls()) {
+      return properties.publicBaseUrl() + "/" + key;
+    }
+    // 署名はローカルで計算するだけで、S3 への通信は発生しない
+    return presigner
+        .presignGetObject(b ->
+            b.signatureDuration(properties.presignedUrlTtl())
+                .getObjectRequest(r -> r.bucket(properties.bucket()).key(key)))
+        .url()
+        .toString();
   }
 }

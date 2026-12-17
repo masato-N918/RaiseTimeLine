@@ -58,7 +58,7 @@ backend/src/main/java/com/example/raisetimeline/
   like/          いいね
   comment/       コメント
   follow/        フォロー
-  storage/       S3 / S3 互換ストレージの操作（インタフェースで差し替え可能にする）
+  storage/       S3 の操作・画像 URL（署名付き URL）の作成（インタフェースで差し替え可能にする）
   image/         画像の検証・メタデータ（EXIF）の削除
   common/        例外・エラーレスポンス・ページング
 ```
@@ -101,7 +101,8 @@ frontend/src/
 | DB（ローカル） | PostgreSQL 公式 Docker イメージ | **`postgres:18`**（RDS と同じメジャー版） | |
 | 画像（本番） | Amazon S3 | — | 確定。バケットは非公開 |
 | 画像配信（本番） | Amazon CloudFront | — | OAC で S3 を非公開のまま配信 |
-| 画像（ローカル） | S3 互換ストレージ（SeaweedFS） | **`chrislusf/seaweedfs:4.58`**（Apache-2.0） | Docker で起動。アプリ側は S3 と同じ AWS SDK で操作し、接続先URLだけ切り替える。※ 当初予定の MinIO はコミュニティ版の Docker イメージ配布が終わり、LocalStack はアカウント登録（認証トークン）が必須になったため、SeaweedFS を使う（2026年12月時点） |
+| 画像（ローカル） | Amazon S3（開発用バケット） | — | 非公開のまま、API が返す署名付き URL（12 時間有効）で表示する。認証は AWS CLI の設定（`~/.aws`）。※ 当初は S3 互換ストレージ（SeaweedFS）を Docker で動かしていたが、Issue #23 で本物の S3 に一本化した（MinIO はイメージ配布終了、LocalStack は認証トークン必須で不採用） |
+| 画像（テスト） | メモリ上のストレージ／SeaweedFS | **`chrislusf/seaweedfs:4.58`**（Apache-2.0） | API テストはメモリ上の `InMemoryImageStorage`。`S3ImageStorage` だけ Testcontainers の SeaweedFS に対して確かめる。テストは AWS にはつながない |
 
 ## 5. インフラ・開発ツール
 
@@ -121,8 +122,8 @@ frontend/src/
 |---|---|---|
 | Spring プロファイル | `local` | `prod` |
 | DB 接続 | `jdbc:postgresql://localhost:5432/raisetimeline` | RDS のエンドポイント（Parameter Store から取得） |
-| S3 | SeaweedFS（`http://localhost:8333`、`.env` のアクセスキー） | Amazon S3（EC2 の IAM ロールで認証、アクセスキーは使わない） |
-| 画像URL | SeaweedFS の URL（`http://localhost:8333/raisetimeline-images/...`） | CloudFront の URL |
+| S3 | 開発用バケット（`.env` の `S3_BUCKET`。AWS CLI の認証情報） | Amazon S3（EC2 の IAM ロールで認証、アクセスキーは使わない） |
+| 画像URL | 署名付き URL（`IMAGE_BASE_URL` を指定しない） | CloudFront の URL（`IMAGE_BASE_URL` を指定） |
 | JWT 秘密鍵 | `.env`（Git 管理外） | Systems Manager Parameter Store（SecureString） |
 | フロントの配信 | Vite 開発サーバ（`localhost:5173`） | S3 + CloudFront（または Spring Boot から静的配信） |
 | Swagger UI | 有効 | 無効 |

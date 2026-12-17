@@ -72,7 +72,7 @@ X（旧Twitter）のようなテキスト主体のSNS。複数ユーザでの利
 - フロントエンド: React 19 + TypeScript + Vite
 - バックエンド: Java 25 + Spring Boot 4.1（REST API、Spring Data JPA、JWT 認証）
 - データベース: PostgreSQL 18（ローカルは Docker Compose、スキーマは Flyway で管理）
-- 画像: Amazon S3（ローカルは S3 互換ストレージ）
+- 画像: Amazon S3（ローカル開発も開発用バケットを使い、署名付き URL で表示。テストは AWS につながない）
 - 本番環境（予定・実施は未定）: AWS（ALB + EC2 + RDS for PostgreSQL + S3 + CloudFront）。構成は `docs/07_infrastructure.md` を参照
   - AWS のリソース作成は課金が発生するため、ユーザーの指示があるときだけ行い、使い終わったら削除する
 
