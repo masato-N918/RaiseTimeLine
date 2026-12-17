@@ -18,8 +18,9 @@ import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
-/** 実際の S3 互換ストレージ（docker compose と同じ SeaweedFS）に対して、保存・URL・削除を確かめる。 */
+/** S3 互換ストレージ（SeaweedFS）を Testcontainers で起動し、保存・URL（公開 URL と署名付き URL）・削除を確かめる。AWS にはつながない。 */
 @Testcontainers
 class S3ImageStorageTest {
 
@@ -33,30 +34,39 @@ class S3ImageStorageTest {
           .waitingFor(
               Wait.forHttp("/healthz").forPort(8333).withStartupTimeout(Duration.ofSeconds(90)));
 
+  static String endpoint;
   static S3Client client;
+  static S3Presigner presigner;
   static S3ImageStorage storage;
   final HttpClient http = HttpClient.newHttpClient();
 
   @BeforeAll
   static void setUp() {
-    String endpoint = "http://" + seaweedfs.getHost() + ":" + seaweedfs.getMappedPort(8333);
-    StorageProperties properties =
-        new StorageProperties(
-            URI.create(endpoint),
-            "ap-northeast-1",
-            BUCKET,
-            endpoint + "/" + BUCKET + "/",
-            "test",
-            "test",
-            true);
+    endpoint = "http://" + seaweedfs.getHost() + ":" + seaweedfs.getMappedPort(8333);
+    StorageProperties properties = properties(BUCKET, endpoint + "/" + BUCKET + "/");
     client = new S3Config().s3Client(properties);
+    presigner = new S3Config().s3Presigner(properties);
     client.createBucket(b -> b.bucket(BUCKET));
-    storage = new S3ImageStorage(client, properties);
+    storage = new S3ImageStorage(client, presigner, properties);
   }
 
   @AfterAll
   static void tearDown() {
     client.close();
+    presigner.close();
+  }
+
+  /** publicBaseUrl が null なら署名付き URL を使う。 */
+  static StorageProperties properties(String bucket, String publicBaseUrl) {
+    return new StorageProperties(
+        URI.create(endpoint),
+        "ap-northeast-1",
+        bucket,
+        publicBaseUrl,
+        Duration.ofMinutes(10),
+        "test",
+        "test",
+        true);
   }
 
   @Test
@@ -72,6 +82,24 @@ class S3ImageStorageTest {
     assertThat(response.body()).isEqualTo(data);
     assertThat(response.headers().firstValue("Content-Type")).hasValue("image/png");
     assertThat(response.headers().firstValue("Cache-Control").orElse("")).contains("immutable");
+  }
+
+  /** publicBaseUrl を指定しないときは、期限付きの署名付き URL を返す（ローカル開発の S3）。 */
+  @Test
+  void returnsPresignedUrlWhenNoPublicBaseUrl() throws Exception {
+    S3ImageStorage presigned = new S3ImageStorage(client, presigner, properties(BUCKET, null));
+    byte[] data = {9, 8, 7};
+    presigned.put("posts/1/c.png", data, "image/png");
+
+    String url = presigned.urlFor("posts/1/c.png");
+
+    assertThat(url)
+        .startsWith(endpoint + "/" + BUCKET + "/posts/1/c.png?")
+        .contains("X-Amz-Signature=", "X-Amz-Expires=600");
+    HttpResponse<byte[]> response = get(url);
+    assertThat(response.statusCode()).isEqualTo(200);
+    assertThat(response.body()).isEqualTo(data);
+    assertThat(presigned.urlFor(null)).isNull();
   }
 
   @Test
@@ -92,16 +120,8 @@ class S3ImageStorageTest {
 
   @Test
   void putFailureBecomesStorageError() {
-    StorageProperties properties =
-        new StorageProperties(
-            URI.create("http://" + seaweedfs.getHost() + ":" + seaweedfs.getMappedPort(8333)),
-            "ap-northeast-1",
-            "no-such-bucket",
-            "http://example.test",
-            "test",
-            "test",
-            true);
-    S3ImageStorage broken = new S3ImageStorage(client, properties);
+    S3ImageStorage broken =
+        new S3ImageStorage(client, presigner, properties("no-such-bucket", "http://example.test"));
 
     assertThatThrownBy(() -> broken.put("x.png", new byte[] {1}, "image/png"))
         .isInstanceOfSatisfying(
