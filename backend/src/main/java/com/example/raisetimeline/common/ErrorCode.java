@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 public enum ErrorCode {
   VALIDATION_ERROR(HttpStatus.BAD_REQUEST, "入力内容に誤りがあります"),
   CANNOT_FOLLOW_SELF(HttpStatus.BAD_REQUEST, "自分自身はフォローできません"),
+  TOO_MANY_IMAGES(HttpStatus.BAD_REQUEST, "画像は4枚まで添付できます"),
   UNSUPPORTED_IMAGE_TYPE(HttpStatus.BAD_REQUEST, "対応していない画像形式です"),
   INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "メールアドレスまたはパスワードが違います"),
   UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "ログインしてください"),

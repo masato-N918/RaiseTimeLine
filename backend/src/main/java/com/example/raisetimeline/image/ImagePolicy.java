@@ -29,4 +29,16 @@ public record ImagePolicy(
           2L * 1024 * 1024,
           "JPEG・PNG・WebP の2MB以下の画像を選んでください",
           "JPEG・PNG・WebP の2MB以下の画像を選んでください");
+
+  /** 投稿画像（F04 4章）：JPEG / PNG / GIF / WebP、1 枚 5MB 以下。 */
+  public static final ImagePolicy POST =
+      new ImagePolicy(
+          "images",
+          Set.of(ImageFormat.JPEG, ImageFormat.PNG, ImageFormat.GIF, ImageFormat.WEBP),
+          5L * 1024 * 1024,
+          "JPEG・PNG・GIF・WebP の画像を選んでください",
+          "1枚5MB以下の画像を選んでください");
+
+  /** 1 投稿に添付できる画像の枚数（F04 4章）。 */
+  public static final int MAX_POST_IMAGES = 4;
 }
