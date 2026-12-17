@@ -17,6 +17,6 @@ public record PostResponse(
     Instant createdAt,
     Instant editedAt) {
 
-  /** 投稿の画像（F04 で使う。今は常に空）。 */
+  /** 投稿の画像（F04）。sortOrder は選んだ順（0〜3）。width・height は表示のレイアウトずれ防止に使う。 */
   public record PostImageResponse(String url, int sortOrder, int width, int height) {}
 }

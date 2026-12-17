@@ -21,10 +21,14 @@ export type Post = {
 /** 一覧のレスポンス（docs/05_api.md 1.3）。nextCursor が null なら最後のページ。 */
 export type Page<T> = { items: T[]; nextCursor: string | null }
 
+/** A10 のリクエスト。images は選んだ順（F04）。 */
+export type NewPost = { content: string; images: File[] }
+
 /** A10: 投稿。画像（F04）と同時に送れるように multipart で送る。 */
-export function createPost(content: string): Promise<Post> {
+export function createPost({ content, images }: NewPost): Promise<Post> {
   const form = new FormData()
   form.append('content', content)
+  images.forEach((image) => form.append('images', image))
   return apiFetch<Post>('/posts', { method: 'POST', body: form })
 }
 

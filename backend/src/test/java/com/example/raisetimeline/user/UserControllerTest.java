@@ -210,8 +210,8 @@ class UserControllerTest {
         .andExpect(jsonPath("$.items[19].likeCount").value(1))
         .andExpect(jsonPath("$.items[19].commentCount").value(1));
 
-    // ① ユーザ（username から id）② 投稿＋投稿者（JOIN FETCH）③ 件数（IN 句でまとめて 1 本）の 3 本だけ
-    assertThat(statistics.getPrepareStatementCount()).isEqualTo(3);
+    // ① ユーザ（username から id）② 投稿＋投稿者（JOIN FETCH）③ 件数 ④ 画像（どちらも IN 句でまとめて 1 本）の 4 本だけ
+    assertThat(statistics.getPrepareStatementCount()).isEqualTo(4);
   }
 
   // --- A52 プロフィール編集 ---

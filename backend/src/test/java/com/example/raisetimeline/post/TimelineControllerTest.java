@@ -176,19 +176,30 @@ class TimelineControllerTest {
       jdbcTemplate.update("INSERT INTO likes (user_id, post_id) VALUES (?, ?)", hanakoId, id);
       jdbcTemplate.update(
           "INSERT INTO comments (post_id, user_id, content) VALUES (?, ?, 'c')", id, hanakoId);
+      // 画像も 2 枚ずつ付ける（1 件ずつ読むと SQL が増える状態にする）
+      for (int order = 0; order < 2; order++) {
+        jdbcTemplate.update(
+            "INSERT INTO post_images (post_id, s3_key, sort_order, width, height)"
+                + " VALUES (?, ?, ?, 10, 10)",
+            id,
+            "posts/" + id + "/" + order + ".png",
+            order);
+      }
     }
     Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
     statistics.clear();
 
     timeline(taro, "")
         .andExpect(jsonPath("$.items", hasSize(20)))
+        .andExpect(jsonPath("$.items[19].images", hasSize(2)))
+        .andExpect(jsonPath("$.items[19].images[1].sortOrder").value(1))
         .andExpect(jsonPath("$.items[19].likeCount").value(2))
         .andExpect(jsonPath("$.items[19].commentCount").value(1))
         .andExpect(jsonPath("$.items[19].likedByMe").value(true));
 
-    // ① 投稿＋投稿者（JOIN FETCH）② いいね数・コメント数・いいね済み（IN 句でまとめて 1 本）の 2 本だけ。
-    // 20 件分の SQL が発行されないこと（NFR-12）
-    assertThat(statistics.getPrepareStatementCount()).isEqualTo(2);
+    // ① 投稿＋投稿者（JOIN FETCH）② いいね数・コメント数・いいね済み（IN 句でまとめて 1 本）
+    // ③ 画像（IN 句でまとめて 1 本）の 3 本だけ。20 件分の SQL が発行されないこと（NFR-12）
+    assertThat(statistics.getPrepareStatementCount()).isEqualTo(3);
   }
 
   // --- 「フォロー中」 ---
@@ -253,8 +264,8 @@ class TimelineControllerTest {
 
     timeline(taro, "?type=following").andExpect(jsonPath("$.items", hasSize(20)));
 
-    // ① 投稿＋投稿者（フォロー中はサブクエリで絞る）② 件数（IN 句でまとめて）の 2 本だけ
-    assertThat(statistics.getPrepareStatementCount()).isEqualTo(2);
+    // ① 投稿＋投稿者（フォロー中はサブクエリで絞る）② 件数 ③ 画像（どちらも IN 句でまとめて）の 3 本だけ
+    assertThat(statistics.getPrepareStatementCount()).isEqualTo(3);
   }
 
   @Test

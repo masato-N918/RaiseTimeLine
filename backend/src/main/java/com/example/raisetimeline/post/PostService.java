@@ -2,54 +2,111 @@ package com.example.raisetimeline.post;
 
 import com.example.raisetimeline.common.ApiException;
 import com.example.raisetimeline.common.ErrorCode;
+import com.example.raisetimeline.common.ErrorResponse.FieldErrorDetail;
 import com.example.raisetimeline.common.dto.PageResponse;
 import com.example.raisetimeline.follow.FollowRepository;
+import com.example.raisetimeline.image.ImagePolicy;
+import com.example.raisetimeline.image.ImageProcessor;
+import com.example.raisetimeline.image.ProcessedImage;
 import com.example.raisetimeline.post.dto.PostResponse;
+import com.example.raisetimeline.storage.ImageStorage;
 import com.example.raisetimeline.user.User;
 import com.example.raisetimeline.user.UserRepository;
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** 投稿（F03）、投稿の編集・削除（F05）、タイムライン「すべて」「フォロー中」（F06）。 */
 @Service
 public class PostService {
 
   private final PostRepository postRepository;
+  private final PostImageRepository postImageRepository;
   private final UserRepository userRepository;
   private final PostResponseAssembler assembler;
   private final LatestPostIdsSnapshot latestPostIds;
   private final FollowRepository followRepository;
+  private final ImageProcessor imageProcessor;
+  private final ImageStorage imageStorage;
   private final Clock clock;
 
   public PostService(
       PostRepository postRepository,
+      PostImageRepository postImageRepository,
       UserRepository userRepository,
       PostResponseAssembler assembler,
       LatestPostIdsSnapshot latestPostIds,
       FollowRepository followRepository,
+      ImageProcessor imageProcessor,
+      ImageStorage imageStorage,
       Clock clock) {
     this.postRepository = postRepository;
+    this.postImageRepository = postImageRepository;
     this.userRepository = userRepository;
     this.assembler = assembler;
     this.latestPostIds = latestPostIds;
     this.followRepository = followRepository;
+    this.imageProcessor = imageProcessor;
+    this.imageStorage = imageStorage;
     this.clock = clock;
   }
 
-  /** 投稿する（F03）。画像（F04）はまだ受け付けないので、本文は必須。 */
+  /**
+   * 投稿する（F03）。画像（F04）は最大 4 枚、選んだ順に保存する。本文と画像のどちらか一方は必須。
+   *
+   * <p>流れ（F04 6章）：すべての画像を検証して EXIF を消す → 投稿を INSERT（id が決まる）→ 画像を {@code
+   * posts/{postId}/{UUID}.{拡張子}} に保存 → post_images を INSERT。途中で失敗してロールバックしたら、保存済みの画像を消す。
+   */
   @Transactional
-  public PostResponse create(long userId, String rawContent) {
-    String content = PostContentPolicy.normalizeAndValidate(rawContent, false);
+  public PostResponse create(long userId, String rawContent, List<byte[]> imageFiles) {
+    if (imageFiles.size() > ImagePolicy.MAX_POST_IMAGES) {
+      throw new ApiException(
+          ErrorCode.TOO_MANY_IMAGES,
+          List.of(new FieldErrorDetail("images", ErrorCode.TOO_MANY_IMAGES.defaultMessage())));
+    }
+    String content = PostContentPolicy.normalizeAndValidate(rawContent, !imageFiles.isEmpty());
+    // 1 枚でも不正なら、何も保存しないうちに断る
+    List<ProcessedImage> images =
+        imageFiles.stream().map(f -> imageProcessor.process(f, ImagePolicy.POST)).toList();
     // トークンは有効でもユーザが存在しない場合は、未認証として扱う（AuthService#me と同じ）
     User author =
         userRepository.findById(userId).orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
     Post post = postRepository.save(new Post(author, content));
+    List<String> uploaded = deleteOnRollback();
+    for (int i = 0; i < images.size(); i++) {
+      ProcessedImage image = images.get(i);
+      // 推測されにくいキーにする。元のファイル名は使わない
+      String key =
+          "posts/%d/%s.%s".formatted(post.getId(), UUID.randomUUID(), image.format().extension());
+      imageStorage.put(key, image.data(), image.format().contentType());
+      uploaded.add(key);
+      postImageRepository.save(new PostImage(post, key, i, image.width(), image.height()));
+    }
+    postImageRepository.flush();
     return assembler.toResponse(post, userId);
+  }
+
+  /** トランザクションがロールバックしたら、返したリストに入っているキーの画像を消す。 */
+  private List<String> deleteOnRollback() {
+    List<String> keys = new ArrayList<>();
+    TransactionSynchronizationManager.registerSynchronization(
+        new TransactionSynchronization() {
+          @Override
+          public void afterCompletion(int status) {
+            if (status != STATUS_COMMITTED) {
+              keys.forEach(imageStorage::delete);
+            }
+          }
+        });
+    return keys;
   }
 
   /** 投稿 1 件（F03）。削除済みは 404。 */
@@ -62,8 +119,10 @@ public class PostService {
   @Transactional
   public PostResponse update(long userId, long postId, String rawContent) {
     Post post = findOwn(userId, postId);
-    // 画像は変更できないので、画像のない投稿（今はすべて）では本文が必須
-    String content = PostContentPolicy.normalizeAndValidate(rawContent, false);
+    // 画像は変更できないので、画像のない投稿では本文が必須（画像があれば本文を空にできる）
+    String content =
+        PostContentPolicy.normalizeAndValidate(
+            rawContent, postImageRepository.existsByPostId(postId));
     post.edit(content, clock.instant());
     postRepository.flush();
     return assembler.toResponse(post, userId);

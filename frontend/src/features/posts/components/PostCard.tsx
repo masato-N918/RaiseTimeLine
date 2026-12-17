@@ -8,11 +8,12 @@ import { linkify } from '../linkify'
 import { DeletePostDialog } from './DeletePostDialog'
 import { EditPostDialog } from './EditPostDialog'
 import { LikeButton } from './LikeButton'
+import { PostImages } from './PostImages'
 
 /**
  * 投稿カード（S03・S04、F03・F05・F06）。
  *
- * - 本文をクリックすると投稿詳細へ移る（詳細画面では移らない）
+ * - 本文をクリックすると投稿詳細へ移る（詳細画面では移らない）。画像は押すと拡大表示する（F04）
  * - 自分の投稿だけ「…」メニュー（編集・削除）を出す
  * - 💬 コメント数を押すと投稿詳細へ移る（F08）。いいねは LikeButton（F07）
  * - アイコン・表示名・@username を押すと投稿者のプロフィールへ移る（F11）
@@ -125,11 +126,14 @@ export function PostCard({
             </div>
           )}
         </header>
-        <p
-          className={`break-words whitespace-pre-wrap ${detail ? 'mt-2 text-[17px]' : 'text-[15px]'}`}
-        >
-          {linkify(post.content)}
-        </p>
+        {post.content && (
+          <p
+            className={`break-words whitespace-pre-wrap ${detail ? 'mt-2 text-[17px]' : 'text-[15px]'}`}
+          >
+            {linkify(post.content)}
+          </p>
+        )}
+        <PostImages images={post.images} />
         {detail && (
           <p className="mt-3 text-sm text-sub">
             <time dateTime={post.createdAt}>{formatDetail(post.createdAt)}</time>

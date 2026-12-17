@@ -36,10 +36,11 @@
 - 検証・メタデータの削除は `image/ImageProcessor` にまとめ、アイコン（F09）と共通で使う（用途ごとのルールは `ImagePolicy`）。
 - 並び順（`sortOrder` 0〜3）は選んだ順とする。
 - 画像は投稿後に差し替えられない（変更したい場合は投稿を削除して投稿し直す）。
+- 1 枚でも不正な画像があれば、ほかの画像も投稿も保存しない（すべて検証してから保存を始める）。
 - 投稿の保存（DB）と画像のアップロード（S3）の片方だけが失敗した場合：
-  1. 先に S3 へアップロードする
-  2. DB への保存に失敗したら、アップロードした S3 オブジェクトを削除する
-  3. 削除にも失敗して残ったものは、DB から参照されていないオブジェクトとして後で一括削除できるようにする
+  1. 投稿を INSERT して postId を決め、そのキーで S3 へアップロードする（すべて 1 つのトランザクションの中）
+  2. S3 への保存や DB への保存に失敗してロールバックしたら、アップロード済みの S3 オブジェクトを削除する（`TransactionSynchronization#afterCompletion`）
+  3. 削除にも失敗して残ったものは、DB から参照されていないオブジェクトとして後で一括削除できるようにする（ログに残す）
 - 画像の配信：S3 バケットは公開しない。CloudFront（OAC）経由の URL を返す（NFR-09）。ローカルでは S3 互換ストレージ（SeaweedFS）の URL を返す。
 - 投稿を削除（F05）しても、S3 の画像はすぐには削除しない（論理削除のため）。
 
@@ -61,18 +62,19 @@ sequenceDiagram
   F->>F: 枚数・形式・サイズを確認し、プレビュー表示
   U->>F: 投稿ボタン
   F->>B: POST /posts（multipart: content, images[]）
-  B->>B: マジックナンバー確認・EXIF削除
-  B->>S: PutObject（posts/{postId}/{uuid}.jpg）
-  B->>D: INSERT posts, post_images（同一トランザクション）
-  alt DB 失敗
-    B->>S: DeleteObject
+  B->>B: 全画像のマジックナンバー確認・EXIF削除
+  B->>D: INSERT posts（postId が決まる）
+  B->>S: PutObject（posts/{postId}/{uuid}.jpg）を枚数分
+  B->>D: INSERT post_images（同一トランザクション）
+  alt S3 または DB が失敗（ロールバック）
+    B->>S: アップロード済みを DeleteObject
     B-->>F: 500
   else 成功
     B-->>F: 201（images に URL を含む投稿）
   end
   F-->>U: タイムラインに表示
 ```
-※ postId を先に確定させるため、投稿の INSERT 後に S3 へ上げる方式でもよい。どちらにするかは実装時に決め、ここを更新する。
+※ キーに postId を入れるため、投稿の INSERT 後に S3 へ上げる方式にした（Issue #21）。
 
 ## 7. API
 ### `POST /api/v1/posts`（F03 と共通、multipart）
@@ -106,4 +108,5 @@ sequenceDiagram
 - **Given** 画像付き投稿 **When** S3 のバケットURLへ直接アクセス **Then** 見られない（CloudFront 経由のみ見られる）
 
 ## 11. 将来拡張・メモ
+- 実装メモ（Issue #21）：投稿一覧の画像は投稿 id の IN 句で 1 本の SQL にまとめて取得する（`PostImageRepository#findByPostIds`）。タイムライン 20 件で SQL は 3 本（投稿＋投稿者・件数・画像）。画面の並べ方はモックと同じ（1 枚は画像の縦横比、2〜4 枚は 2 列、3 枚は 1 枚目を縦長）。拡大表示は Esc・背景・× で閉じ、← → で前後へ移る。
 - 署名付きURL による直接アップロード、サムネイルの自動生成（Lambda）、画像の代替テキスト（alt）入力、参照されていない S3 オブジェクトの定期削除。
