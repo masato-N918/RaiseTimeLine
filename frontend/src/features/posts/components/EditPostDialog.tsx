@@ -12,7 +12,9 @@ export function EditPostDialog({ post, onClose }: { post: Post; onClose: () => v
   const updatePost = useUpdatePost()
   const { remaining, tooLong, empty } = checkContent(content)
   const unchanged = normalizeContent(content) === post.content
-  const disabled = empty || tooLong || unchanged || updatePost.isPending
+  // 画像は変えられないので、画像のない投稿では本文が必須（画像があれば空にできる）
+  const disabled =
+    (empty && post.images.length === 0) || tooLong || unchanged || updatePost.isPending
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
