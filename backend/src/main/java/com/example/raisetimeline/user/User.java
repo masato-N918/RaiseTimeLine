@@ -60,6 +60,11 @@ public class User {
     this.bio = bio;
   }
 
+  /** アイコンを変える（F09）。key は保存済みの画像の S3 キー、null なら既定のアイコンに戻す。 */
+  public void changeAvatar(String avatarKey) {
+    this.avatarKey = avatarKey;
+  }
+
   public Long getId() {
     return id;
   }

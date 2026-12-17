@@ -1,6 +1,7 @@
 package com.example.raisetimeline.user.dto;
 
 import com.example.raisetimeline.follow.ProfileFollowStats;
+import com.example.raisetimeline.storage.ImageStorage;
 import com.example.raisetimeline.user.User;
 import java.time.Instant;
 
@@ -23,8 +24,12 @@ public record ProfileResponse(
     boolean isFollowedBy) {
 
   public static ProfileResponse of(
-      User user, long postCount, ProfileFollowStats follow, long viewerId) {
-    UserSummary summary = UserSummary.from(user);
+      User user,
+      long postCount,
+      ProfileFollowStats follow,
+      long viewerId,
+      ImageStorage imageStorage) {
+    UserSummary summary = UserSummary.from(user, imageStorage);
     return new ProfileResponse(
         summary.username(),
         summary.displayName(),

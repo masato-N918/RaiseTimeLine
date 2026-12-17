@@ -8,6 +8,12 @@ spring:
 app:
   jwt:
     secret: test-secret-key-for-unit-tests-only-0123456789
+  # 画像はテスト用のメモリ上のストレージ（InMemoryImageStorage）に保存する。URL の組み立てだけここを使う
+  storage:
+    bucket: test-bucket
+    public-base-url: https://cdn.example.test
+    access-key: test
+    secret-key: test
   # テストどうしで値が混ざらないよう、新着件数は毎回 DB から数える
   timeline:
     new-count-ttl: 0s

@@ -58,7 +58,8 @@ backend/src/main/java/com/example/raisetimeline/
   like/          いいね
   comment/       コメント
   follow/        フォロー
-  storage/       S3 / MinIO の操作（インタフェースで差し替え可能にする）
+  storage/       S3 / S3 互換ストレージの操作（インタフェースで差し替え可能にする）
+  image/         画像の検証・メタデータ（EXIF）の削除
   common/        例外・エラーレスポンス・ページング
 ```
 各機能パッケージの中を `XxxController` / `XxxService` / `XxxRepository` / `dto` に分ける（NFR-30）。
@@ -100,7 +101,7 @@ frontend/src/
 | DB（ローカル） | PostgreSQL 公式 Docker イメージ | **`postgres:18`**（RDS と同じメジャー版） | |
 | 画像（本番） | Amazon S3 | — | 確定。バケットは非公開 |
 | 画像配信（本番） | Amazon CloudFront | — | OAC で S3 を非公開のまま配信 |
-| 画像（ローカル） | S3 互換ストレージ（MinIO など） | — | Docker で起動。アプリ側は S3 と同じ AWS SDK で操作し、接続先URLだけ切り替える。※ 配布形態・ライセンスが変わることがあるため導入時に確認し、使えない場合は LocalStack などに切り替える |
+| 画像（ローカル） | S3 互換ストレージ（SeaweedFS） | **`chrislusf/seaweedfs:4.58`**（Apache-2.0） | Docker で起動。アプリ側は S3 と同じ AWS SDK で操作し、接続先URLだけ切り替える。※ 当初予定の MinIO はコミュニティ版の Docker イメージ配布が終わり、LocalStack はアカウント登録（認証トークン）が必須になったため、SeaweedFS を使う（2026年12月時点） |
 
 ## 5. インフラ・開発ツール
 
@@ -120,8 +121,8 @@ frontend/src/
 |---|---|---|
 | Spring プロファイル | `local` | `prod` |
 | DB 接続 | `jdbc:postgresql://localhost:5432/raisetimeline` | RDS のエンドポイント（Parameter Store から取得） |
-| S3 | MinIO（`http://localhost:9000`） | Amazon S3（EC2 の IAM ロールで認証、アクセスキーは使わない） |
-| 画像URL | MinIO の URL | CloudFront の URL |
+| S3 | SeaweedFS（`http://localhost:8333`、`.env` のアクセスキー） | Amazon S3（EC2 の IAM ロールで認証、アクセスキーは使わない） |
+| 画像URL | SeaweedFS の URL（`http://localhost:8333/raisetimeline-images/...`） | CloudFront の URL |
 | JWT 秘密鍵 | `.env`（Git 管理外） | Systems Manager Parameter Store（SecureString） |
 | フロントの配信 | Vite 開発サーバ（`localhost:5173`） | S3 + CloudFront（または Spring Boot から静的配信） |
 | Swagger UI | 有効 | 無効 |

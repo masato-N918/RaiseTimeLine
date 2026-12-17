@@ -13,6 +13,14 @@ app:
   refresh-token:
     # ローカルは http なので Secure を付けない（付けるとブラウザが Cookie を送らない）
     cookie-secure: false
+  # S3 互換ストレージ（docker compose の storage）。画像の URL もストレージを直接指す
+  storage:
+    endpoint: http://localhost:8333
+    bucket: ${S3_BUCKET:raisetimeline-images}
+    public-base-url: http://localhost:8333/${S3_BUCKET:raisetimeline-images}
+    access-key: ${S3_ACCESS_KEY}
+    secret-key: ${S3_SECRET_KEY}
+    path-style: true
   cors:
     allowed-origins:
       - http://localhost:5173

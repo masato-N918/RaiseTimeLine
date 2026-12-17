@@ -54,3 +54,15 @@ export function getUserPosts(username: string, cursor?: string): Promise<Page<Po
 export function updateMe(input: ProfileInput): Promise<Profile> {
   return apiFetch<Profile>('/users/me', { method: 'PATCH', body: input })
 }
+
+/** A53: 自分のアイコンを変える（multipart の avatar）。 */
+export function uploadAvatar(file: File): Promise<{ avatarUrl: string }> {
+  const form = new FormData()
+  form.append('avatar', file)
+  return apiFetch<{ avatarUrl: string }>('/users/me/avatar', { method: 'PUT', body: form })
+}
+
+/** A54: 自分のアイコンを既定に戻す。 */
+export function deleteAvatar(): Promise<void> {
+  return apiFetch<void>('/users/me/avatar', { method: 'DELETE' })
+}

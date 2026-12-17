@@ -6,6 +6,7 @@ import com.example.raisetimeline.auth.dto.LoginRequest;
 import com.example.raisetimeline.auth.dto.RegisterRequest;
 import com.example.raisetimeline.common.ApiException;
 import com.example.raisetimeline.common.ErrorCode;
+import com.example.raisetimeline.storage.ImageStorage;
 import com.example.raisetimeline.user.User;
 import com.example.raisetimeline.user.UserRepository;
 import com.example.raisetimeline.user.dto.UserSummary;
@@ -28,6 +29,7 @@ public class AuthService {
   private final PasswordEncoder passwordEncoder;
   private final JwtService jwtService;
   private final RefreshTokenService refreshTokenService;
+  private final ImageStorage imageStorage;
 
   /** ユーザが見つからないときも BCrypt の照合を行い、応答時間で登録の有無が分からないようにする。 */
   private final String dummyPasswordHash;
@@ -36,11 +38,13 @@ public class AuthService {
       UserRepository userRepository,
       PasswordEncoder passwordEncoder,
       JwtService jwtService,
-      RefreshTokenService refreshTokenService) {
+      RefreshTokenService refreshTokenService,
+      ImageStorage imageStorage) {
     this.userRepository = userRepository;
     this.passwordEncoder = passwordEncoder;
     this.jwtService = jwtService;
     this.refreshTokenService = refreshTokenService;
+    this.imageStorage = imageStorage;
     this.dummyPasswordHash = passwordEncoder.encode("dummy-password-for-timing-0");
   }
 
@@ -97,7 +101,7 @@ public class AuthService {
     // トークンは有効でもユーザが存在しない場合は、未認証として扱う
     return userRepository
         .findById(userId)
-        .map(UserSummary::from)
+        .map(user -> UserSummary.from(user, imageStorage))
         .orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
   }
 
@@ -107,7 +111,9 @@ public class AuthService {
 
   private AuthResponse toAuthResponse(User user) {
     return new AuthResponse(
-        jwtService.issue(user.getId()), jwtService.expiresInSeconds(), UserSummary.from(user));
+        jwtService.issue(user.getId()),
+        jwtService.expiresInSeconds(),
+        UserSummary.from(user, imageStorage));
   }
 
   private static String normalize(String value) {

@@ -10,6 +10,12 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+  # 画像のアップロード（F04：1枚5MB・最大4枚、F09：2MB）。用途ごとの上限は ImageProcessor で確認する。
+  # ここはそれより少し大きくし、超えたものはファイルを読み込む前に 413 IMAGE_TOO_LARGE にする
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 21MB
 
 app:
   jwt:
@@ -23,6 +29,11 @@ app:
     cookie-secure: true
   cors:
     allowed-origins: []
+  # 画像の保存先（docs/06_tech_stack.md 5章）。本番は Amazon S3 を IAM ロールで使い、画像は CloudFront から配信する
+  storage:
+    region: ${S3_REGION:ap-northeast-1}
+    bucket: ${S3_BUCKET}
+    public-base-url: ${IMAGE_BASE_URL}
   timeline:
     # 新着件数（GET /timeline/new-count）に使う「最新の投稿 id」をメモリに持つ時間。
     # 全員のポーリングをまとめて受け止め、DB を読むのはサーバ 1 台あたりこの間隔に 1 回にする

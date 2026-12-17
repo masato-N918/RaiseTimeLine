@@ -159,7 +159,7 @@ flowchart LR
     subgraph Compose[Docker Compose]
       App[backend<br/>Spring Boot<br/>localhost:8080]
       PG[(postgres:18<br/>localhost:5432)]
-      S3L[(S3 互換ストレージ<br/>MinIO 等<br/>API :9000 / 管理画面 :9001)]
+      S3L[(S3 互換ストレージ<br/>SeaweedFS<br/>S3 API :8333 / ファイラ :8888)]
     end
   end
   Browser --> Vite
@@ -171,13 +171,14 @@ flowchart LR
 
 - Vite の `server.proxy` で `/api` を `localhost:8080` へ転送し、本番と同じく同一オリジンで動かす。
 - バックエンドは IDE から直接起動してもよい（DB と S3 互換ストレージだけ Docker で起動）。
-- `docker-compose.yml` の構成（案）：
+- `docker-compose.yml` の構成：
 
 | サービス | イメージ | ポート | 備考 |
 |---|---|---|---|
 | postgres | `postgres:18` | 5432 | データはボリュームに保存 |
-| storage | S3 互換ストレージ（MinIO など） | 9000, 9001 | 起動時にバケット `raisetimeline-images` を作成 |
-| backend | ローカルでビルド | 8080 | `SPRING_PROFILES_ACTIVE=local` |
+| storage | `chrislusf/seaweedfs`（S3 互換ストレージ） | 8333（S3 API）, 8888（ファイラの画面） | アプリは `.env` のアクセスキーで読み書き。匿名は読み取りだけ許可（ブラウザが `<img>` で直接読むため。本番のバケットは非公開） |
+| storage-init | 同上 | — | 起動時にバケット `raisetimeline-images` を作成して終了 |
+| backend（未作成） | ローカルでビルド | 8080 | `SPRING_PROFILES_ACTIVE=local`。今は IDE か `./gradlew bootRun` で起動する |
 
 ---
 

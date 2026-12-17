@@ -1,5 +1,6 @@
 package com.example.raisetimeline.user.dto;
 
+import com.example.raisetimeline.storage.ImageStorage;
 import com.example.raisetimeline.user.User;
 
 /**
@@ -18,8 +19,12 @@ public record UserListItem(
     boolean isFollowedBy) {
 
   public static UserListItem of(
-      User user, long viewerId, boolean isFollowing, boolean isFollowedBy) {
-    UserSummary summary = UserSummary.from(user);
+      User user,
+      long viewerId,
+      boolean isFollowing,
+      boolean isFollowedBy,
+      ImageStorage imageStorage) {
+    UserSummary summary = UserSummary.from(user, imageStorage);
     return new UserListItem(
         summary.username(),
         summary.displayName(),

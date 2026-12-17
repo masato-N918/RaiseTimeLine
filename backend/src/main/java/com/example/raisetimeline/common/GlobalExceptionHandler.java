@@ -15,6 +15,9 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /** 例外を共通のエラーレスポンス（docs/05_api.md）に変換する。 */
@@ -57,6 +60,26 @@ public class GlobalExceptionHandler {
     return toResponse(
         ErrorCode.VALIDATION_ERROR,
         List.of(new FieldErrorDetail(ex.getParameterName(), "指定してください")));
+  }
+
+  /** multipart の必須のファイル（avatar など）がない。 */
+  @ExceptionHandler(MissingServletRequestPartException.class)
+  ResponseEntity<ErrorResponse> handleMissingPart(MissingServletRequestPartException ex) {
+    return toResponse(
+        ErrorCode.VALIDATION_ERROR,
+        List.of(new FieldErrorDetail(ex.getRequestPartName(), "ファイルを選んでください")));
+  }
+
+  /** アップロードが spring.servlet.multipart の上限を超えた。用途ごとの上限は ImageProcessor が確認する。 */
+  @ExceptionHandler(MaxUploadSizeExceededException.class)
+  ResponseEntity<ErrorResponse> handleMaxUploadSize(MaxUploadSizeExceededException ex) {
+    return toResponse(ErrorCode.IMAGE_TOO_LARGE, List.of());
+  }
+
+  /** multipart として読めないリクエスト。 */
+  @ExceptionHandler(MultipartException.class)
+  ResponseEntity<ErrorResponse> handleMultipart(MultipartException ex) {
+    return toResponse(ErrorCode.VALIDATION_ERROR, List.of());
   }
 
   /** パス・クエリの @Min・@Max などの違反（limit=100 など）。 */
