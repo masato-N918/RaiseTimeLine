@@ -13,7 +13,15 @@ function colorFor(seed: string) {
 export function Avatar({ user, size = 40 }: { user: UserSummary; size?: number }) {
   const style = { width: size, height: size }
   if (user.avatarUrl) {
-    return <img src={user.avatarUrl} alt="" style={style} className="shrink-0 rounded-full" />
+    // 保存は元の画像のまま。表示で正方形に切り抜く（F09 4章）
+    return (
+      <img
+        src={user.avatarUrl}
+        alt=""
+        style={style}
+        className="shrink-0 rounded-full bg-hover object-cover"
+      />
+    )
   }
   return (
     <span
