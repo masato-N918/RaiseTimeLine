@@ -14,7 +14,7 @@ X（旧Twitter）のようなテキスト主体のSNSを、**学習目的**で�
 | フロントエンド | React 19 + TypeScript + Vite |
 | バックエンド | Java 25 + Spring Boot 4.1（REST API） |
 | DB | PostgreSQL 18 |
-| 画像ストレージ | Amazon S3（ローカルは MinIO） |
+| 画像ストレージ | Amazon S3（ローカルは S3 互換の SeaweedFS） |
 | インフラ（予定） | AWS：ALB / EC2 / RDS / S3 |
 
 詳細は [技術スタック](docs/06_tech_stack.md) を参照。
@@ -28,9 +28,9 @@ X（旧Twitter）のようなテキスト主体のSNSを、**学習目的**で�
 ```bash
 # 1. 環境変数ファイルを作る（.env は Git 管理外）
 cp .env.example .env
-#    POSTGRES_PASSWORD と JWT_SECRET（32バイト以上。例：openssl rand -base64 48）を設定する
+#    POSTGRES_PASSWORD と JWT_SECRET（32バイト以上。例：openssl rand -base64 48）、S3_SECRET_KEY を設定する
 
-# 2. PostgreSQL を起動する
+# 2. PostgreSQL と S3 互換ストレージ（SeaweedFS、バケットも自動で作る）を起動する
 docker compose up -d
 
 # 3. バックエンドを起動する（http://localhost:8080、起動時に Flyway がテーブルを作る）
@@ -40,7 +40,8 @@ cd backend
 
 - API の確認：Swagger UI（http://localhost:8080/swagger-ui.html、local プロファイルのみ）
 - ヘルスチェック：http://localhost:8080/actuator/health
-- テスト：`./gradlew test`（Testcontainers が PostgreSQL 18 を Docker で起動します）
+- テスト：`./gradlew test`（Testcontainers が PostgreSQL 18 と SeaweedFS を Docker で起動します）
+- 保存された画像：http://localhost:8888/buckets/raisetimeline-images/ （SeaweedFS のファイラの画面）
 - 整形：`./gradlew spotlessApply`（チェックだけなら `spotlessCheck`）
 
 ### フロントエンド
