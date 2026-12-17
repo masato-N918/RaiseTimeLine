@@ -7,6 +7,7 @@ import com.example.raisetimeline.common.ApiException;
 import com.example.raisetimeline.common.ErrorCode;
 import com.example.raisetimeline.common.dto.PageResponse;
 import com.example.raisetimeline.post.PostRepository;
+import com.example.raisetimeline.storage.ImageStorage;
 import com.example.raisetimeline.user.User;
 import com.example.raisetimeline.user.UserRepository;
 import java.time.Clock;
@@ -23,16 +24,19 @@ public class CommentService {
   private final PostRepository postRepository;
   private final UserRepository userRepository;
   private final Clock clock;
+  private final ImageStorage imageStorage;
 
   public CommentService(
       CommentRepository commentRepository,
       PostRepository postRepository,
       UserRepository userRepository,
-      Clock clock) {
+      Clock clock,
+      ImageStorage imageStorage) {
     this.commentRepository = commentRepository;
     this.postRepository = postRepository;
     this.userRepository = userRepository;
     this.clock = clock;
+    this.imageStorage = imageStorage;
   }
 
   /** コメント一覧（古い順）。続きがあれば最後のコメントの id を nextCursor にする。 */
@@ -49,7 +53,7 @@ public class CommentService {
     List<Comment> page = hasNext ? comments.subList(0, limit) : comments;
     String nextCursor = hasNext ? page.getLast().getId().toString() : null;
     return new PageResponse<>(
-        page.stream().map(c -> CommentResponse.of(c, viewerId)).toList(), nextCursor);
+        page.stream().map(c -> CommentResponse.of(c, viewerId, imageStorage)).toList(), nextCursor);
   }
 
   /** コメントする。削除済みの投稿には 404。 */
@@ -65,7 +69,8 @@ public class CommentService {
         commentRepository.save(
             new Comment(postRepository.getReferenceById(postId), author, content));
     return new CreateCommentResponse(
-        CommentResponse.of(comment, userId), commentRepository.countActiveByPostId(postId));
+        CommentResponse.of(comment, userId, imageStorage),
+        commentRepository.countActiveByPostId(postId));
   }
 
   /** 自分のコメントを論理削除する。ない・削除済みなら 404、本人でなければ 403（F08 9章）。 */

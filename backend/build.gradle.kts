@@ -28,6 +28,10 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.flywaydb:flyway-database-postgresql")
     implementation(libs.springdoc.webmvc.ui)
+    // 画像の保存（S3 / S3 互換ストレージ）と、画像の形式・サイズ・EXIF の確認（F04・F09、NFR-05）
+    implementation(platform(libs.aws.sdk.bom))
+    implementation("software.amazon.awssdk:s3")
+    implementation(libs.metadata.extractor)
     runtimeOnly("org.postgresql:postgresql")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")

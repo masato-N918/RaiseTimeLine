@@ -2,6 +2,7 @@ package com.example.raisetimeline.user;
 
 import com.example.raisetimeline.follow.FollowRelation;
 import com.example.raisetimeline.follow.FollowRepository;
+import com.example.raisetimeline.storage.ImageStorage;
 import com.example.raisetimeline.user.dto.UserListItem;
 import java.util.List;
 import java.util.Map;
@@ -19,9 +20,11 @@ import org.springframework.stereotype.Component;
 public class UserListAssembler {
 
   private final FollowRepository followRepository;
+  private final ImageStorage imageStorage;
 
-  public UserListAssembler(FollowRepository followRepository) {
+  public UserListAssembler(FollowRepository followRepository, ImageStorage imageStorage) {
     this.followRepository = followRepository;
+    this.imageStorage = imageStorage;
   }
 
   public List<UserListItem> toItems(List<User> users, long viewerId) {
@@ -36,7 +39,11 @@ public class UserListAssembler {
         .map(user -> {
           FollowRelation r = relations.get(user.getId());
           return UserListItem.of(
-              user, viewerId, r != null && r.getFollowing(), r != null && r.getFollowedBy());
+              user,
+              viewerId,
+              r != null && r.getFollowing(),
+              r != null && r.getFollowedBy(),
+              imageStorage);
         })
         .toList();
   }

@@ -1,6 +1,7 @@
 package com.example.raisetimeline.post;
 
 import com.example.raisetimeline.post.dto.PostResponse;
+import com.example.raisetimeline.storage.ImageStorage;
 import com.example.raisetimeline.user.dto.UserSummary;
 import java.util.List;
 import java.util.Map;
@@ -19,9 +20,11 @@ import org.springframework.stereotype.Component;
 public class PostResponseAssembler {
 
   private final PostRepository postRepository;
+  private final ImageStorage imageStorage;
 
-  public PostResponseAssembler(PostRepository postRepository) {
+  public PostResponseAssembler(PostRepository postRepository, ImageStorage imageStorage) {
     this.postRepository = postRepository;
+    this.imageStorage = imageStorage;
   }
 
   public PostResponse toResponse(Post post, long viewerId) {
@@ -43,7 +46,7 @@ public class PostResponseAssembler {
               post.getId(),
               post.getContent(),
               List.of(),
-              UserSummary.from(post.getAuthor()),
+              UserSummary.from(post.getAuthor(), imageStorage),
               s == null ? 0 : s.getLikeCount(),
               s == null ? 0 : s.getCommentCount(),
               s != null && s.getLikedByMe(),

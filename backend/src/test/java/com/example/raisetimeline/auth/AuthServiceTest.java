@@ -13,6 +13,7 @@ import com.example.raisetimeline.auth.dto.LoginRequest;
 import com.example.raisetimeline.auth.dto.RegisterRequest;
 import com.example.raisetimeline.common.ApiException;
 import com.example.raisetimeline.common.ErrorCode;
+import com.example.raisetimeline.storage.InMemoryImageStorage;
 import com.example.raisetimeline.user.User;
 import com.example.raisetimeline.user.UserRepository;
 import java.util.Optional;
@@ -40,7 +41,13 @@ class AuthServiceTest {
 
   @BeforeEach
   void setUp() {
-    authService = new AuthService(userRepository, passwordEncoder, jwtService, refreshTokenService);
+    authService =
+        new AuthService(
+            userRepository,
+            passwordEncoder,
+            jwtService,
+            refreshTokenService,
+            new InMemoryImageStorage());
   }
 
   @Test
