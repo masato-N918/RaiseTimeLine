@@ -36,15 +36,23 @@ export function Timeline({ type }: { type: TimelineType }) {
       <>
         {banner}
         {type === 'following' ? (
-          // まだ誰もフォローしていない人を、ユーザを見つけられる「すべて」へ案内する（F06・F11）
+          // まだ誰もフォローしていない人を、ユーザを見つけられる「すべて」とユーザ検索へ案内する（F06・F11・F12）
           <section className="px-4 py-10 text-center">
             <p className="mb-2 font-bold">ユーザをフォローするとここに投稿が表示されます</p>
             <p className="mb-5 text-sm text-sub">
-              「すべて」タブで気になる人を見つけて、名前からプロフィールを開いてフォローしましょう
+              「すべて」タブで気になる人を見つけるか、ユーザIDや名前で検索してフォローしましょう
             </p>
-            <Link to="/" className="rounded-full bg-primary px-5 py-2 font-bold text-white">
-              「すべて」を見る
-            </Link>
+            <div className="flex justify-center gap-3">
+              <Link to="/" className="rounded-full bg-primary px-5 py-2 font-bold text-white">
+                「すべて」を見る
+              </Link>
+              <Link
+                to="/search"
+                className="rounded-full border border-input px-5 py-2 font-bold hover:bg-hover"
+              >
+                ユーザを検索
+              </Link>
+            </div>
           </section>
         ) : (
           <p className="px-4 py-10 text-center text-sub">まだ投稿がありません</p>

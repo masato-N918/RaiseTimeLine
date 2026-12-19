@@ -8,6 +8,7 @@ import com.example.raisetimeline.post.dto.PostResponse;
 import com.example.raisetimeline.user.dto.AvatarResponse;
 import com.example.raisetimeline.user.dto.ProfileResponse;
 import com.example.raisetimeline.user.dto.UpdateProfileRequest;
+import com.example.raisetimeline.user.dto.UserListItem;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -33,7 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * プロフィール API（docs/05_api.md A50〜A54、F09）。
+ * プロフィール API（docs/05_api.md A50〜A54、F09）とユーザ検索 API（A55、F12）。
  *
  * <p>「me」は予約ユーザ名（F01 5章）なので、/users/me と /users/{username} が同じユーザを指すことはない。
  */
@@ -46,6 +47,29 @@ public class UserController {
 
   public UserController(UserService userService) {
     this.userService = userService;
+  }
+
+  /**
+   * A55: ユーザ検索。q は前後の空白と先頭の @ を除いて 1〜50 文字。cursor は前回の nextCursor。
+   *
+   * <p>パスを /users/search にしないのは、search というユーザ名の GET /users/{username} とぶつかるため（F12 7章）。
+   */
+  @Operation(
+      operationId = "searchUsers",
+      summary = "A55: ユーザ検索",
+      description =
+          "ユーザID・表示名の大文字小文字を区別しない部分一致。username の完全一致 → 前方一致 → その他の順、同じ順位は username"
+              + " の昇順。自分も含む（F12）。")
+  @GetMapping
+  public PageResponse<UserListItem> search(
+      @AuthenticationPrincipal Jwt jwt,
+      @RequestParam String q,
+      @RequestParam(required = false) String cursor,
+      @RequestParam(defaultValue = "20")
+          @Min(value = 1, message = "limit は1〜50で指定してください")
+          @Max(value = 50, message = "limit は1〜50で指定してください")
+          int limit) {
+    return userService.search(userId(jwt), q, cursor, limit);
   }
 
   /** A50: プロフィール。 */

@@ -4,6 +4,7 @@ import { ApiError } from '../api/client'
 import { getProfile, getUserPosts, type Profile } from '../api/users'
 import { Avatar } from '../components/Avatar'
 import { InfiniteScrollFooter, LoadError } from '../components/InfiniteScroll'
+import { LogoutButton } from '../components/LogoutButton'
 import { FollowButton, FollowedByBadge } from '../features/follows/components/FollowButton'
 import { PostCard } from '../features/posts/components/PostCard'
 import { formatYearMonth } from '../features/posts/formatTime'
@@ -78,12 +79,16 @@ function ProfileHeader({ profile }: { profile: Profile }) {
       <div className="mb-3 flex items-start justify-between">
         <Avatar user={profile} size={88} />
         {profile.isMe ? (
-          <Link
-            to="/settings/profile"
-            className="rounded-full border border-input px-4 py-1.5 font-bold hover:bg-hover"
-          >
-            プロフィールを編集
-          </Link>
+          <div className="flex gap-2">
+            <Link
+              to="/settings/profile"
+              className="rounded-full border border-input px-4 py-1.5 font-bold hover:bg-hover"
+            >
+              プロフィールを編集
+            </Link>
+            {/* スマートフォンはサイドメニューがないので、ログアウトはここに出す（docs/03_screens.md 1章） */}
+            <LogoutButton className="rounded-full border border-input px-4 py-1.5 font-bold hover:bg-hover disabled:opacity-50 sm:hidden" />
+          </div>
         ) : (
           <FollowButton user={profile} />
         )}

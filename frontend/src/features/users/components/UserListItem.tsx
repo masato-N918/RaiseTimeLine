@@ -4,7 +4,7 @@ import { UserLink } from '../../../components/UserLink'
 import { FollowButton, FollowedByBadge } from '../../follows/components/FollowButton'
 
 /**
- * ユーザ一覧の 1 行（S07 フォロー中・S08 フォロワー・S09 いいねしたユーザ。S11 でも使う予定）。
+ * ユーザ一覧の 1 行（S07 フォロー中・S08 フォロワー・S09 いいねしたユーザ・S11 ユーザ検索）。
  *
  * - アイコン・名前を押すとプロフィールへ移る（F11）
  * - 「フォローされています」ラベルとフォローボタンで、プロフィールへ移らずにその場でフォローできる（F10・F11）。自分の行には出さない

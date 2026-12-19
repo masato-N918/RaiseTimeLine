@@ -33,11 +33,12 @@
 - 検索対象は `username` と `display_name`。**大文字小文字を区別しない部分一致**とする。
 - キーワードに含まれる `%` `_` `\` は、LIKE のワイルドカードとして扱わずに文字としてエスケープする。
 - 並び順：①`username` の完全一致 → ②`username` の前方一致 → ③その他の部分一致。同じ順位の中では `username` の昇順。
-- 20件ずつ返し、下までスクロールすると続きを読み込む（カーソル方式、NFR-10 と同じ形）。
+- 20件ずつ返し、下までスクロールすると続きを読み込む（カーソル方式、NFR-10 と同じ形）。カーソルは最後の行の「順位（0〜2）と `username`」を Base64URL にしたもの（`username` は一意なので並び順が一意に決まる。実装：`UserSearchCursor`）。
 - 自分も結果に含める（`isMe: true`、フォローボタンは出さない）。
 - 各行は F10 の一覧と同じ表示にする（共通部品 `UserListItem`）：アイコン・表示名・`@username`・自己紹介（1行で省略）・「フォローされています」ラベル・フォローボタン。
 - 行を押すとプロフィール（S05）へ移り、フォローボタンを押すとその場でフォロー／解除できる（F10）。
-- 入力中は 300ms 待ってから検索する（打つたびに API を呼ばない）。キーワードは URL の `?q=` に入れ、再読み込みや戻るで同じ結果を表示できるようにする。
+- 入力中は 300ms 待ってから検索する（打つたびに API を呼ばない）。キーワードは URL の `?q=` に入れ、再読み込みや戻るで同じ結果を表示できるようにする。`?q=` は履歴を増やさないよう置き換える（プロフィールから戻ると検索結果に戻る）。
+- フロントでも同じ規則（前後の空白・先頭の `@` を除く、50文字まで）で正規化し、空なら API を呼ばない。51文字以上は API を呼ばずに検索欄の下にエラーを出す。
 
 ## 6. 処理フロー
 ```mermaid
@@ -89,19 +90,23 @@ sequenceDiagram
 | follows | SELECT | フォロー状態の取得（F10） |
 
 ```sql
--- :q はエスケープ済みのキーワード
+-- :q はエスケープ済みのキーワード（実装は UserRepository。lower(:q) の代わりに、アプリで小文字にそろえた値を渡す）
 SELECT u.*
 FROM users u
-WHERE lower(u.username) LIKE '%' || lower(:q) || '%'
-   OR lower(u.display_name) LIKE '%' || lower(:q) || '%'
+WHERE lower(u.username) LIKE '%' || lower(:q) || '%' ESCAPE '\'
+   OR lower(u.display_name) LIKE '%' || lower(:q) || '%' ESCAPE '\'
 ORDER BY CASE
            WHEN lower(u.username) = lower(:q) THEN 0
-           WHEN lower(u.username) LIKE lower(:q) || '%' THEN 1
+           WHEN lower(u.username) LIKE lower(:q) || '%' ESCAPE '\' THEN 1
            ELSE 2
          END,
          u.username
 LIMIT 21;
+-- 2ページ目以降は WHERE に (CASE ... END, u.username) > (:rank, :username) を足す
 ```
+
+- 完全一致（順位 0）の比較だけは、エスケープしていないキーワードと比べる。
+- SQL は件数によらず 2 本（検索・フォロー関係のまとめ取得。テストで確認）。インデックスは V7 のマイグレーションで作る。
 
 ## 9. エラーケース
 | ケース | HTTP | エラーコード | 画面での表示 |
@@ -125,4 +130,5 @@ LIMIT 21;
 - 投稿本文のキーワード検索（F90）。
 - 検索結果の並び順にフォロワー数や「フォロー中の人にフォローされている」ことを加味する。
 - 入力中の候補表示（サジェスト）。
-- `pg_trgm` は Amazon RDS for PostgreSQL でも使える拡張。Flyway のマイグレーションで `CREATE EXTENSION IF NOT EXISTS pg_trgm;` を実行する。
+- `pg_trgm` は Amazon RDS for PostgreSQL でも使える拡張。Flyway のマイグレーション（V7）で `CREATE EXTENSION IF NOT EXISTS pg_trgm;` を実行する。
+- trigram は3文字単位の索引なので、2文字以下のキーワード（「はな」など）ではインデックスが効かず全件を走査する。想定規模（NFR-13）では問題ないが、ユーザが大きく増えたら見直す。
