@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeApi, json } from '../../test/fakeApi'
 import { mine, page, refresh, renderApp } from '../../test/postFixtures'
 import { profile, userPostsKey as postsKey } from '../../test/userFixtures'
+import { AVATAR_ERROR, MAX_AVATAR_BYTES, validateAvatar } from './avatar'
 
 /** S06 プロフィール編集のアイコン（F09 A53・A54）。ログインユーザは taro_dev（表示名「たろう」）。 */
 
@@ -138,5 +139,18 @@ describe('S06 アイコンの変更（F09）', () => {
     expect(screen.getByRole('heading', { name: 'プロフィールを編集' })).toBeInTheDocument()
     expect(api.count('PATCH /users/me')).toBe(0)
     expect(within(screen.getByTestId('avatar-preview')).queryByRole('img')).toBeNull()
+  })
+})
+
+describe('validateAvatar（送る前の確認、F09 4章）', () => {
+  it('JPEG・PNG・WebP の 2MB 以下を受け付ける', () => {
+    for (const type of ['image/jpeg', 'image/png', 'image/webp']) {
+      expect(validateAvatar(image('a', type, MAX_AVATAR_BYTES))).toBeUndefined()
+    }
+  })
+
+  it('GIF（投稿画像では使える）や 2MB を超える画像は断る', () => {
+    expect(validateAvatar(image('a.gif', 'image/gif'))).toBe(AVATAR_ERROR)
+    expect(validateAvatar(image('a.png', 'image/png', MAX_AVATAR_BYTES + 1))).toBe(AVATAR_ERROR)
   })
 })

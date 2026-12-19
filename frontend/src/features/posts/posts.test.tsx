@@ -257,6 +257,47 @@ describe('投稿の編集・削除（F05）', () => {
     expect(JSON.parse(String(patch.init.body))).toEqual({ content: '誤字なし' })
   })
 
+  it('本文を変えていなければ保存できない', async () => {
+    fakeApi({ ...refresh, [TIMELINE]: () => page([mine(1, { content: 'そのまま' })]) })
+    const user = userEvent.setup()
+    renderApp()
+
+    await user.click(await screen.findByRole('button', { name: '投稿のメニュー' }))
+    await user.click(screen.getByRole('menuitem', { name: '編集' }))
+    const dialog = screen.getByRole('dialog', { name: '投稿を編集' })
+    const save = within(dialog).getByRole('button', { name: '保存' })
+    expect(save).toBeDisabled()
+
+    await user.type(within(dialog).getByRole('textbox'), '！')
+    expect(save).toBeEnabled()
+  })
+
+  it('サーバの入力エラーは編集ダイアログに出し、閉じない', async () => {
+    fakeApi({
+      ...refresh,
+      [TIMELINE]: () => page([mine(1, { content: '誤字あり' })]),
+      'PATCH /posts/1': () =>
+        json(400, {
+          code: 'VALIDATION_ERROR',
+          message: '入力内容を確認してください',
+          details: [{ field: 'content', message: '本文は280文字以内で入力してください' }],
+        }),
+    })
+    const user = userEvent.setup()
+    renderApp()
+
+    await user.click(await screen.findByRole('button', { name: '投稿のメニュー' }))
+    await user.click(screen.getByRole('menuitem', { name: '編集' }))
+    const dialog = screen.getByRole('dialog', { name: '投稿を編集' })
+    await user.type(within(dialog).getByRole('textbox'), '！')
+    await user.click(within(dialog).getByRole('button', { name: '保存' }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      '本文は280文字以内で入力してください',
+    )
+    expect(screen.getByRole('dialog', { name: '投稿を編集' })).toBeInTheDocument()
+  })
+
   it('削除すると一覧から消える', async () => {
     fakeApi({
       ...refresh,
@@ -273,6 +314,28 @@ describe('投稿の編集・削除（F05）', () => {
 
     await vi.waitFor(() => expect(articles()).toHaveLength(1))
     expect(screen.queryByText('投稿2')).toBeNull()
+  })
+
+  it('削除できなければダイアログにサーバの文言を出し、投稿は残す（F05 9章）', async () => {
+    fakeApi({
+      ...refresh,
+      [TIMELINE]: () => page([mine(2)]),
+      'DELETE /posts/2': () =>
+        json(403, { code: 'FORBIDDEN', message: 'この操作は許可されていません' }),
+    })
+    const user = userEvent.setup()
+    renderApp()
+
+    await user.click(await screen.findByRole('button', { name: '投稿のメニュー' }))
+    await user.click(screen.getByRole('menuitem', { name: '削除' }))
+    const dialog = screen.getByRole('dialog', { name: 'この投稿を削除しますか？' })
+    await user.click(within(dialog).getByRole('button', { name: '削除する' }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'この操作は許可されていません',
+    )
+    expect(within(dialog).getByRole('button', { name: '削除する' })).toBeEnabled()
+    expect(articles()).toHaveLength(1)
   })
 
   it('キャンセルすると削除しない', async () => {
