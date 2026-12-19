@@ -2,6 +2,8 @@ package com.example.raisetimeline.config;
 
 import com.example.raisetimeline.auth.JwtProperties;
 import com.example.raisetimeline.common.ErrorCode;
+import com.example.raisetimeline.common.logging.RequestLoggingFilter;
+import com.example.raisetimeline.common.logging.UserIdMdcFilter;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
@@ -23,6 +25,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
@@ -74,7 +77,9 @@ public class SecurityConfig {
                 .accessDeniedHandler(accessDeniedHandler))
         .exceptionHandling(ex ->
             ex.authenticationEntryPoint(authenticationEntryPoint)
-                .accessDeniedHandler(accessDeniedHandler));
+                .accessDeniedHandler(accessDeniedHandler))
+        // JWT の検証が済んだ後に、ログの userId を入れる（docs/09_logging.md 5章）
+        .addFilterAfter(new UserIdMdcFilter(), BearerTokenAuthenticationFilter.class);
     return http.build();
   }
 
@@ -122,7 +127,13 @@ public class SecurityConfig {
     CorsConfiguration config = new CorsConfiguration();
     config.setAllowedOrigins(properties.allowedOrigins());
     config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-    config.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE));
+    config.setAllowedHeaders(
+        List.of(
+            HttpHeaders.AUTHORIZATION,
+            HttpHeaders.CONTENT_TYPE,
+            RequestLoggingFilter.REQUEST_ID_HEADER));
+    // 問い合わせのときにログと照合できるよう、フロントからも requestId を読めるようにする
+    config.setExposedHeaders(List.of(RequestLoggingFilter.REQUEST_ID_HEADER));
     // リフレッシュトークンの Cookie を送受信できるようにする（フロントは credentials: "include"）。
     // 許可するオリジンを明示しているときだけ有効にできる（"*" とは併用できない）
     config.setAllowCredentials(true);

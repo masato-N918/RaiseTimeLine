@@ -40,7 +40,11 @@ public class S3ImageStorage implements ImageStorage {
                   .cacheControl(CACHE_CONTROL),
           RequestBody.fromBytes(data));
     } catch (SdkException ex) {
-      log.error("Failed to put object: {}", key, ex);
+      log.atError()
+          .addKeyValue("event", "storage.put.failure")
+          .addKeyValue("key", key)
+          .setCause(ex)
+          .log("S3 への保存に失敗しました");
       throw new ApiException(ErrorCode.STORAGE_ERROR);
     }
   }
@@ -51,7 +55,11 @@ public class S3ImageStorage implements ImageStorage {
       s3.deleteObject(b -> b.bucket(properties.bucket()).key(key));
     } catch (SdkException ex) {
       // 消し残しは見えないだけで害はない。定期削除はスコープ外（F04 11章）なのでログで追えるようにする
-      log.warn("Failed to delete object: {}", key, ex);
+      log.atWarn()
+          .addKeyValue("event", "storage.delete.failure")
+          .addKeyValue("key", key)
+          .setCause(ex)
+          .log("S3 からの削除に失敗しました");
     }
   }
 

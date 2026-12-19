@@ -41,6 +41,18 @@ app:
     # 全員のポーリングをまとめて受け止め、DB を読むのはサーバ 1 台あたりこの間隔に 1 回にする
     new-count-ttl: 5s
 
+# ログ（docs/09_logging.md）。local・本番とも1行1件の JSON（ECS 形式）で標準出力に出す。
+# @timestamp は JstTimestampCustomizer で +09:00 付きの日本時間にする
+logging:
+  structured:
+    format:
+      console: ecs
+    json:
+      customizer: com.example.raisetimeline.common.logging.JstTimestampCustomizer
+  level:
+    root: INFO
+    com.example.raisetimeline: INFO
+
 management:
   endpoints:
     web:
