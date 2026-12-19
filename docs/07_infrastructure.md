@@ -95,7 +95,7 @@ flowchart TB
 | S3（フロント） | ビルドしたフロントのファイル | 同上（CloudFront からのみ読める） |
 | IAM | 権限 | EC2 にインスタンスロールを付与（S3 画像バケットへの Put/Get/Delete、Parameter Store の読み取り、CloudWatch Logs への書き込み）。**アクセスキーは発行しない** |
 | Systems Manager | 秘密情報の管理・EC2 への接続 | Parameter Store（SecureString）に DB パスワード・JWT 秘密鍵（NFR-08）。Session Manager で EC2 に接続 |
-| CloudWatch | 監視 | アプリのログ（NFR-22）、アラーム：ALB の 5xx 増加、EC2 の CPU、RDS の空き容量 |
+| CloudWatch | 監視 | アプリのログ（NFR-22。ロググループ `/raisetimeline/backend`、保持30日。[ログ設計](09_logging.md)）、アラーム：ALB の 5xx 増加、EC2 の CPU、RDS の空き容量 |
 | VPC エンドポイント（S3） | EC2 から S3 へインターネットを通らずに接続 | Gateway 型（無料） |
 
 ### 1.3 セキュリティグループ
