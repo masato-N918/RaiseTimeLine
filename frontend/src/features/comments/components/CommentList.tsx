@@ -1,6 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { getComments, type Comment } from '../../../api/comments'
+import { AuthorLine } from '../../../components/AuthorLine'
 import { Avatar } from '../../../components/Avatar'
 import { UserLink } from '../../../components/UserLink'
 import { InfiniteScrollFooter, LoadError } from '../../../components/InfiniteScroll'
@@ -65,20 +66,12 @@ function CommentItem({ comment }: { comment: Comment }) {
       </UserLink>
       <div className="min-w-0 flex-1">
         <header className="flex items-start gap-1 text-[15px]">
-          <p className="min-w-0 flex-1 truncate">
-            <UserLink username={comment.author.username} className="hover:underline">
-              <span className="font-bold">{comment.author.displayName}</span>{' '}
-              <span className="text-sub">@{comment.author.username}</span>
-            </UserLink>
-            <span className="text-sub"> · </span>
-            <time
-              dateTime={comment.createdAt}
-              title={formatDetail(comment.createdAt)}
-              className="text-sub"
-            >
+          <AuthorLine author={comment.author}>
+            {' · '}
+            <time dateTime={comment.createdAt} title={formatDetail(comment.createdAt)}>
               {formatRelative(comment.createdAt)}
             </time>
-          </p>
+          </AuthorLine>
           {comment.isMine && (
             <button
               type="button"
