@@ -1,6 +1,7 @@
 import { useState, type MouseEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import type { Post } from '../../../api/posts'
+import { AuthorLine } from '../../../components/AuthorLine'
 import { Avatar } from '../../../components/Avatar'
 import { UserLink } from '../../../components/UserLink'
 import { formatDetail, formatRelative } from '../formatTime'
@@ -53,25 +54,17 @@ export function PostCard({
       </UserLink>
       <div className="min-w-0 flex-1">
         <header className="flex items-start gap-1 text-[15px]">
-          <p className="min-w-0 flex-1 truncate">
-            <UserLink username={post.author.username} className="hover:underline">
-              <span className="font-bold">{post.author.displayName}</span>{' '}
-              <span className="text-sub">@{post.author.username}</span>
-            </UserLink>
+          <AuthorLine author={post.author}>
             {!detail && (
               <>
-                <span className="text-sub"> · </span>
-                <time
-                  dateTime={post.createdAt}
-                  title={formatDetail(post.createdAt)}
-                  className="text-sub"
-                >
+                {' · '}
+                <time dateTime={post.createdAt} title={formatDetail(post.createdAt)}>
                   {formatRelative(post.createdAt)}
                 </time>
               </>
             )}
-            {post.editedAt && <span className="text-sub"> · 編集済み</span>}
-          </p>
+            {post.editedAt && ' · 編集済み'}
+          </AuthorLine>
           {post.isMine && (
             <div className="relative">
               <button

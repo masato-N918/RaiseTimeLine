@@ -76,18 +76,19 @@ export function ProfilePage() {
 function ProfileHeader({ profile }: { profile: Profile }) {
   return (
     <section aria-label="プロフィール" className="border-b border-line px-4 pt-4 pb-3">
-      <div className="mb-3 flex items-start justify-between">
+      <div className="mb-3 flex items-start justify-between gap-3">
         <Avatar user={profile} size={88} />
         {profile.isMe ? (
-          <div className="flex gap-2">
+          // スマートフォンは幅が狭いので文字を少し小さくし、それでも入らなければボタンごと次の行へ回す（文字の途中で改行しない）
+          <div className="flex flex-wrap justify-end gap-2">
             <Link
               to="/settings/profile"
-              className="rounded-full border border-input px-4 py-1.5 font-bold hover:bg-hover"
+              className="rounded-full border border-input px-3 py-1.5 text-sm font-bold whitespace-nowrap hover:bg-hover sm:px-4 sm:text-base"
             >
               プロフィールを編集
             </Link>
             {/* スマートフォンはサイドメニューがないので、ログアウトはここに出す（docs/03_screens.md 1章） */}
-            <LogoutButton className="rounded-full border border-input px-4 py-1.5 font-bold hover:bg-hover disabled:opacity-50 sm:hidden" />
+            <LogoutButton className="rounded-full border border-input px-3 py-1.5 text-sm font-bold whitespace-nowrap hover:bg-hover disabled:opacity-50 sm:hidden" />
           </div>
         ) : (
           <FollowButton user={profile} />
