@@ -61,7 +61,10 @@ public class RefreshTokenService {
     RefreshToken current = findForUpdate(rawToken);
     Instant now = clock.instant();
     if (current.isRevoked()) {
-      log.warn("失効済みのリフレッシュトークンが使われたため family を失効します: userId={}", current.getUser().getId());
+      log.atWarn()
+          .addKeyValue("event", "auth.refresh.reuse")
+          .addKeyValue("userId", String.valueOf(current.getUser().getId()))
+          .log("失効済みのリフレッシュトークンが使われたため、同じ family を全部失効します");
       repository.revokeFamily(current.getFamilyId(), now);
       throw unauthorized();
     }

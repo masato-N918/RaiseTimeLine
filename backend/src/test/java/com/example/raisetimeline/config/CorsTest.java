@@ -1,5 +1,6 @@
 package com.example.raisetimeline.config;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -34,6 +35,15 @@ class CorsTest {
         .andExpect(
             header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:5173"))
         .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS, "true"));
+  }
+
+  /** 問い合わせのときにログと照合できるよう、フロントから X-Request-Id を読める（docs/09_logging.md 5章）。 */
+  @Test
+  void exposesRequestIdHeader() throws Exception {
+    mockMvc
+        .perform(get("/api/v1/auth/me").header(HttpHeaders.ORIGIN, "http://localhost:5173"))
+        .andExpect(header().exists("X-Request-Id"))
+        .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, "X-Request-Id"));
   }
 
   @Test

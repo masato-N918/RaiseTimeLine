@@ -9,6 +9,12 @@ spring:
     username: ${POSTGRES_USER}
     password: ${POSTGRES_PASSWORD}
 
+# 形式は本番と同じ JSON のまま、アプリのログだけ DEBUG まで出す（docs/09_logging.md 8章）。
+# N+1 を調べるときは org.hibernate.SQL: DEBUG を一時的に足す
+logging:
+  level:
+    com.example.raisetimeline: DEBUG
+
 app:
   refresh-token:
     # ローカルは http なので Secure を付けない（付けるとブラウザが Cookie を送らない）

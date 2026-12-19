@@ -13,6 +13,8 @@ import com.example.raisetimeline.user.dto.UserSummary;
 import java.util.Locale;
 import java.util.Optional;
 import org.hibernate.exception.ConstraintViolationException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -21,6 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
 /** ユーザ登録（F01）、ログイン・トークンの再発行・ログアウト（F02）。 */
 @Service
 public class AuthService {
+
+  private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
   static final String USERNAME_UNIQUE_CONSTRAINT = "users_username_key";
   static final String EMAIL_UNIQUE_CONSTRAINT = "users_email_key";
@@ -69,6 +73,10 @@ public class AuthService {
       // 同時に同じ username・email で登録された場合は、DB の一意制約で検出する
       throw translateUniqueViolation(ex);
     }
+    log.atInfo()
+        .addKeyValue("event", "auth.register")
+        .addKeyValue("userId", String.valueOf(user.getId()))
+        .log("ユーザを登録しました");
     return issueTokens(user);
   }
 
@@ -78,8 +86,14 @@ public class AuthService {
     String hash = user.map(User::getPasswordHash).orElse(dummyPasswordHash);
     boolean matches = passwordEncoder.matches(request.password(), hash);
     if (user.isEmpty() || !matches) {
+      // メールアドレスは個人情報なので出さない（docs/09_logging.md 7章）。requestId と時刻で追う
+      log.atWarn().addKeyValue("event", "auth.login.failure").log("ログインに失敗しました");
       throw new ApiException(ErrorCode.INVALID_CREDENTIALS);
     }
+    log.atInfo()
+        .addKeyValue("event", "auth.login.success")
+        .addKeyValue("userId", String.valueOf(user.get().getId()))
+        .log("ログインしました");
     return issueTokens(user.get());
   }
 
@@ -94,6 +108,7 @@ public class AuthService {
   @Transactional
   public void logout(String rawRefreshToken) {
     refreshTokenService.revoke(rawRefreshToken);
+    log.atInfo().addKeyValue("event", "auth.logout").log("ログアウトしました");
   }
 
   @Transactional(readOnly = true)
