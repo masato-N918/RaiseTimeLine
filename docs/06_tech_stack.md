@@ -39,7 +39,7 @@ flowchart LR
 | S3 | AWS SDK for Java | **2.x**（BOM で固定） | S3 へのアップロード・削除。`software.amazon.awssdk:bom` を使う | [Maven Central](https://central.sonatype.com/artifact/software.amazon.awssdk/bom) |
 | 画像処理 | metadata-extractor / ImageIO | 最新安定版 | 画像サイズの取得、EXIF の確認・削除 | Maven Central |
 | 監視 | Spring Boot Actuator | Boot 管理 | `/actuator/health`（ALB のヘルスチェック） | — |
-| API仕様書 | springdoc-openapi | Spring Boot 4 対応版（3.x 系） | Swagger UI で API を確認 | [springdoc.org](https://springdoc.org/) |
+| API仕様書 | springdoc-openapi | Spring Boot 4 対応版（3.x 系） | Swagger UI で API を確認、`docs/api/openapi.yaml` の生成（テストで実装とのずれを検知） | [springdoc.org](https://springdoc.org/) |
 | ボイラープレート削減 | Lombok（任意） | 最新安定版 | getter / コンストラクタの省略。Java の `record` で足りる所は record を使う | — |
 | ビルド | Gradle（Kotlin DSL） | **9.x**（Wrapper で固定） | `./gradlew` でビルド | `./gradlew --version` |
 | テスト | JUnit Jupiter / Mockito / AssertJ | Boot 管理 | 単体テスト | — |

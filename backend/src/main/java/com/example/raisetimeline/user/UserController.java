@@ -1,10 +1,16 @@
 package com.example.raisetimeline.user;
 
+import com.example.raisetimeline.common.ErrorCode;
 import com.example.raisetimeline.common.dto.PageResponse;
+import com.example.raisetimeline.config.openapi.ApiErrors;
+import com.example.raisetimeline.config.openapi.OpenApiConfig;
 import com.example.raisetimeline.post.dto.PostResponse;
 import com.example.raisetimeline.user.dto.AvatarResponse;
 import com.example.raisetimeline.user.dto.ProfileResponse;
 import com.example.raisetimeline.user.dto.UpdateProfileRequest;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -31,6 +37,7 @@ import org.springframework.web.multipart.MultipartFile;
  *
  * <p>「me」は予約ユーザ名（F01 5章）なので、/users/me と /users/{username} が同じユーザを指すことはない。
  */
+@Tag(name = OpenApiConfig.TAG_USER)
 @RestController
 @RequestMapping("/api/v1/users")
 public class UserController {
@@ -42,12 +49,16 @@ public class UserController {
   }
 
   /** A50: プロフィール。 */
+  @Operation(operationId = "getProfile", summary = "A50: プロフィール")
+  @ApiErrors(ErrorCode.USER_NOT_FOUND)
   @GetMapping("/{username}")
   public ProfileResponse profile(@AuthenticationPrincipal Jwt jwt, @PathVariable String username) {
     return userService.getProfile(userId(jwt), username);
   }
 
   /** A51: ユーザの投稿一覧。cursor は前回の nextCursor（投稿 id）。 */
+  @Operation(operationId = "listUserPosts", summary = "A51: ユーザの投稿一覧", description = "新しい順（F09）。")
+  @ApiErrors(ErrorCode.USER_NOT_FOUND)
   @GetMapping("/{username}/posts")
   public PageResponse<PostResponse> posts(
       @AuthenticationPrincipal Jwt jwt,
@@ -61,6 +72,10 @@ public class UserController {
   }
 
   /** A52: 自分の表示名・自己紹介を変える。 */
+  @Operation(
+      operationId = "updateMyProfile",
+      summary = "A52: プロフィール編集",
+      description = "表示名・自己紹介を変える（F09）。")
   @PatchMapping("/me")
   public ProfileResponse updateMe(
       @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody UpdateProfileRequest request) {
@@ -68,6 +83,11 @@ public class UserController {
   }
 
   /** A53: 自分のアイコンを変える（multipart の avatar）。 */
+  @Operation(
+      operationId = "changeMyAvatar",
+      summary = "A53: アイコン変更",
+      description = "multipart/form-data の avatar で送る。JPEG・PNG・WebP、2MB 以下（F09）。")
+  @ApiErrors({ErrorCode.UNSUPPORTED_IMAGE_TYPE, ErrorCode.IMAGE_TOO_LARGE, ErrorCode.STORAGE_ERROR})
   @PutMapping(path = "/me/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   public AvatarResponse changeAvatar(
       @AuthenticationPrincipal Jwt jwt, @RequestPart("avatar") MultipartFile avatar)
@@ -76,6 +96,8 @@ public class UserController {
   }
 
   /** A54: 自分のアイコンを既定に戻す。 */
+  @Operation(operationId = "deleteMyAvatar", summary = "A54: アイコンを既定に戻す")
+  @ApiResponse(responseCode = "204", description = "既定に戻した")
   @DeleteMapping("/me/avatar")
   public ResponseEntity<Void> deleteAvatar(@AuthenticationPrincipal Jwt jwt) {
     userService.deleteAvatar(userId(jwt));

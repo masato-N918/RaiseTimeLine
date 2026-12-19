@@ -55,6 +55,7 @@ gh pr merge --delete-branch
 - コミットメッセージやPR本文に `#<番号>` を書くとIssueに紐づきます。
 - `Closes #<番号>` / `Fixes #<番号>` と書くと、マージ時にIssueが自動でクローズされます。
 - 機能に関わるコミットは、メッセージの先頭に機能ID（例：`F07:`）を付けると追いやすくなります。
+- API（Controller・リクエスト／レスポンスの DTO）を変えたら、`backend/` で `./gradlew updateOpenApi` を実行し、`docs/api/openapi.yaml` も同じ PR でコミットします（ずれていると `./gradlew test` が失敗します）。
 
 ## GitHub設定メモ
 

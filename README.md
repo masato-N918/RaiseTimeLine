@@ -49,7 +49,8 @@ cd backend
 ./gradlew bootRun --args='--spring.profiles.active=local'
 ```
 
-- API の確認：Swagger UI（http://localhost:8080/swagger-ui.html、local プロファイルのみ）
+- API の確認：Swagger UI（http://localhost:8080/swagger-ui.html、local プロファイルのみ）。仕様書は [`docs/api/openapi.yaml`](docs/api/openapi.yaml)
+- API 仕様書の更新：`./gradlew updateOpenApi`（API を変えたら実行してコミットする。ずれていると `./gradlew test` が失敗する）
 - ヘルスチェック：http://localhost:8080/actuator/health
 - テスト：`./gradlew test`（Testcontainers が PostgreSQL 18 と S3 互換の SeaweedFS を Docker で起動します。AWS にはつながりません）
 - 保存された画像：`aws s3 ls s3://$S3_BUCKET --recursive`

@@ -49,6 +49,12 @@ management:
 
 # Swagger UI は local プロファイルだけで有効にする
 springdoc:
+  # 生成する API 仕様書（docs/api/openapi.yaml）の順番を固定し、差分を見やすくする
+  writer-with-order-by-keys: true
+  # @RestControllerAdvice から推測したエラーレスポンスは載せない（OpenApiConfig で付ける）
+  override-with-generic-response: false
+  # レスポンスは JSON だけ（指定しないと */* になる）
+  default-produces-media-type: application/json
   api-docs:
     enabled: false
   swagger-ui:

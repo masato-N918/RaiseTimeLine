@@ -56,3 +56,23 @@ spotless {
         endWithNewline()
     }
 }
+
+// API 仕様書（docs/05_api.md 4章）。OpenApiDocumentTest が実装から生成し、コミット済みのものと比べる
+val openApiFile = layout.projectDirectory.file("../docs/api/openapi.yaml").asFile
+
+tasks.test {
+    // 仕様書を手で書き換えたときも、テストをやり直してずれを検知する
+    inputs.file(openApiFile).optional().withPropertyName("openApiFile")
+    systemProperty("openapi.file", openApiFile.absolutePath)
+}
+
+tasks.register<Test>("updateOpenApi") {
+    description = "実装から API 仕様書（docs/api/openapi.yaml）を生成して書き換える"
+    group = "documentation"
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    filter { includeTestsMatching("*.OpenApiDocumentTest") }
+    systemProperty("openapi.file", openApiFile.absolutePath)
+    systemProperty("openapi.update", "true")
+    outputs.upToDateWhen { false }
+}

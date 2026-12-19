@@ -12,3 +12,6 @@
 # Gradle Wrapper
 gradlew text eol=lf
 *.jar binary
+
+# 生成した API 仕様書（テストで改行コードまで比べる）
+docs/api/openapi.yaml text eol=lf
