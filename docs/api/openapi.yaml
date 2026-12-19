@@ -1,0 +1,2193 @@
+openapi: 3.1.0
+info:
+  description: |
+    X（旧Twitter）のようなテキスト主体の SNS の REST API。
+
+    - 共通仕様（日時・ページング・エラーの形）は docs/05_api.md、各 API の業務ルールは docs/02_features/ の機能定義書を参照
+    - summary の先頭の番号（A10 など）は docs/05_api.md 3章のエンドポイント一覧の No
+    - 認証：`Authorization: Bearer <アクセストークン>`。登録・ログインのレスポンスの accessToken を右上の Authorize に入れると試せる
+  title: RaiseTimeLine API
+  version: v1
+servers:
+- url: /
+security:
+- bearerAuth: []
+tags:
+- description: F01 ユーザ登録・F02 認証（A01〜A05）
+  name: 認証
+- description: F03 投稿・F04 画像投稿・F05 投稿の編集・削除（A10〜A13）
+  name: 投稿
+- description: F06 タイムライン（A20・A21）
+  name: タイムライン
+- description: F07 いいね（A30〜A32）
+  name: いいね
+- description: F08 コメント（A40〜A42）
+  name: コメント
+- description: F09 プロフィール（A50〜A54）
+  name: ユーザ
+- description: F10 フォロー（A60〜A63）
+  name: フォロー
+paths:
+  /api/v1/auth/login:
+    post:
+      description: メールアドレスとパスワードでログインする（F02）。refresh_token Cookie も発行する。
+      operationId: login
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+          description: OK
+        "400":
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    code: VALIDATION_ERROR
+                    details: []
+                    message: 入力内容に誤りがあります
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`VALIDATION_ERROR`: 入力内容に誤りがあります"
+        "401":
+          content:
+            application/json:
+              examples:
+                INVALID_CREDENTIALS:
+                  value:
+                    code: INVALID_CREDENTIALS
+                    details: []
+                    message: メールアドレスまたはパスワードが違います
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`INVALID_CREDENTIALS`: メールアドレスまたはパスワードが違います"
+        "500":
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  value:
+                    code: INTERNAL_ERROR
+                    details: []
+                    message: サーバでエラーが発生しました
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`INTERNAL_ERROR`: サーバでエラーが発生しました"
+      security: []
+      summary: "A02: ログイン"
+      tags:
+      - 認証
+  /api/v1/auth/logout:
+    post:
+      description: refresh_token Cookie のリフレッシュトークンを失効させ、Cookie を消す。何度呼んでも 204（F02）。
+      operationId: logout
+      parameters:
+      - description: ログイン・登録・再発行のときに発行した HttpOnly Cookie（ブラウザが自動で送る）
+        in: cookie
+        name: refresh_token
+        required: false
+        schema:
+          type: string
+      responses:
+        "204":
+          description: ログアウトした
+        "400":
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    code: VALIDATION_ERROR
+                    details: []
+                    message: 入力内容に誤りがあります
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`VALIDATION_ERROR`: 入力内容に誤りがあります"
+        "500":
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  value:
+                    code: INTERNAL_ERROR
+                    details: []
+                    message: サーバでエラーが発生しました
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`INTERNAL_ERROR`: サーバでエラーが発生しました"
+      security: []
+      summary: "A05: ログアウト"
+      tags:
+      - 認証
+  /api/v1/auth/me:
+    get:
+      operationId: getMe
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserSummary"
+          description: OK
+        "400":
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    code: VALIDATION_ERROR
+                    details: []
+                    message: 入力内容に誤りがあります
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`VALIDATION_ERROR`: 入力内容に誤りがあります"
+        "401":
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  value:
+                    code: UNAUTHORIZED
+                    details: []
+                    message: ログインしてください
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`UNAUTHORIZED`: ログインしてください"
+        "500":
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  value:
+                    code: INTERNAL_ERROR
+                    details: []
+                    message: サーバでエラーが発生しました
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`INTERNAL_ERROR`: サーバでエラーが発生しました"
+      summary: "A03: ログイン中のユーザ"
+      tags:
+      - 認証
+  /api/v1/auth/refresh:
+    post:
+      description: refresh_token Cookie（HttpOnly、Path=/api/v1/auth）を使って再発行し、Cookie
+        も新しくする（ローテーション）。失敗したら 401 にして Cookie を消す（F02）。
+      operationId: refreshToken
+      parameters:
+      - description: ログイン・登録・再発行のときに発行した HttpOnly Cookie（ブラウザが自動で送る）
+        in: cookie
+        name: refresh_token
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+          description: 新しいアクセストークン
+        "400":
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    code: VALIDATION_ERROR
+                    details: []
+                    message: 入力内容に誤りがあります
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`VALIDATION_ERROR`: 入力内容に誤りがあります"
+        "401":
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  value:
+                    code: UNAUTHORIZED
+                    details: []
+                    message: ログインしてください
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`UNAUTHORIZED`: ログインしてください"
+        "500":
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  value:
+                    code: INTERNAL_ERROR
+                    details: []
+                    message: サーバでエラーが発生しました
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`INTERNAL_ERROR`: サーバでエラーが発生しました"
+      security: []
+      summary: "A04: アクセストークンの再発行"
+      tags:
+      - 認証
+  /api/v1/auth/register:
+    post:
+      description: 登録後はそのままログイン状態になる（F01）。refresh_token Cookie も発行する。
+      operationId: register
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+          description: 登録したユーザとアクセストークン
+        "400":
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    code: VALIDATION_ERROR
+                    details: []
+                    message: 入力内容に誤りがあります
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`VALIDATION_ERROR`: 入力内容に誤りがあります"
+        "409":
+          content:
+            application/json:
+              examples:
+                EMAIL_TAKEN:
+                  value:
+                    code: EMAIL_TAKEN
+                    details: []
+                    message: このメールアドレスはすでに登録されています
+                USERNAME_TAKEN:
+                  value:
+                    code: USERNAME_TAKEN
+                    details: []
+                    message: このユーザIDはすでに使われています
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: |-
+            `USERNAME_TAKEN`: このユーザIDはすでに使われています
+
+            `EMAIL_TAKEN`: このメールアドレスはすでに登録されています
+        "500":
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  value:
+                    code: INTERNAL_ERROR
+                    details: []
+                    message: サーバでエラーが発生しました
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`INTERNAL_ERROR`: サーバでエラーが発生しました"
+      security: []
+      summary: "A01: ユーザ登録"
+      tags:
+      - 認証
+  /api/v1/comments/{commentId}:
+    delete:
+      description: 本人のみ。削除後の投稿のコメント数を返す（F08）。
+      operationId: deleteComment
+      parameters:
+      - in: path
+        name: commentId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeleteCommentResponse"
+          description: OK
+        "400":
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    code: VALIDATION_ERROR
+                    details: []
+                    message: 入力内容に誤りがあります
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`VALIDATION_ERROR`: 入力内容に誤りがあります"
+        "401":
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  value:
+                    code: UNAUTHORIZED
+                    details: []
+                    message: ログインしてください
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`UNAUTHORIZED`: ログインしてください"
+        "403":
+          content:
+            application/json:
+              examples:
+                FORBIDDEN:
+                  value:
+                    code: FORBIDDEN
+                    details: []
+                    message: この操作は許可されていません
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`FORBIDDEN`: この操作は許可されていません"
+        "404":
+          content:
+            application/json:
+              examples:
+                COMMENT_NOT_FOUND:
+                  value:
+                    code: COMMENT_NOT_FOUND
+                    details: []
+                    message: このコメントは存在しないか、削除されました
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`COMMENT_NOT_FOUND`: このコメントは存在しないか、削除されました"
+        "500":
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  value:
+                    code: INTERNAL_ERROR
+                    details: []
+                    message: サーバでエラーが発生しました
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`INTERNAL_ERROR`: サーバでエラーが発生しました"
+      summary: "A42: コメントの削除"
+      tags:
+      - コメント
+  /api/v1/posts:
+    post:
+      description: 本文と画像（F04）を multipart/form-data で送る。本文と画像のどちらか一方は必須（F03）。
+      operationId: createPost
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/CreatePostForm"
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostResponse"
+          description: 作成した投稿
+        "400":
+          content:
+            application/json:
+              examples:
+                TOO_MANY_IMAGES:
+                  value:
+                    code: TOO_MANY_IMAGES
+                    details: []
+                    message: 画像は4枚まで添付できます
+                UNSUPPORTED_IMAGE_TYPE:
+                  value:
+                    code: UNSUPPORTED_IMAGE_TYPE
+                    details: []
+                    message: 対応していない画像形式です
+                VALIDATION_ERROR:
+                  value:
+                    code: VALIDATION_ERROR
+                    details: []
+                    message: 入力内容に誤りがあります
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: |-
+            `VALIDATION_ERROR`: 入力内容に誤りがあります
+
+            `TOO_MANY_IMAGES`: 画像は4枚まで添付できます
+
+            `UNSUPPORTED_IMAGE_TYPE`: 対応していない画像形式です
+        "401":
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  value:
+                    code: UNAUTHORIZED
+                    details: []
+                    message: ログインしてください
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`UNAUTHORIZED`: ログインしてください"
+        "413":
+          content:
+            application/json:
+              examples:
+                IMAGE_TOO_LARGE:
+                  value:
+                    code: IMAGE_TOO_LARGE
+                    details: []
+                    message: 画像が大きすぎます
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`IMAGE_TOO_LARGE`: 画像が大きすぎます"
+        "500":
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  value:
+                    code: INTERNAL_ERROR
+                    details: []
+                    message: サーバでエラーが発生しました
+                STORAGE_ERROR:
+                  value:
+                    code: STORAGE_ERROR
+                    details: []
+                    message: 画像のアップロードに失敗しました。もう一度お試しください
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: |-
+            `STORAGE_ERROR`: 画像のアップロードに失敗しました。もう一度お試しください
+
+            `INTERNAL_ERROR`: サーバでエラーが発生しました
+      summary: "A10: 投稿"
+      tags:
+      - 投稿
+  /api/v1/posts/{postId}:
+    delete:
+      description: 本人のみ（F05）。
+      operationId: deletePost
+      parameters:
+      - in: path
+        name: postId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: 削除した
+        "400":
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    code: VALIDATION_ERROR
+                    details: []
+                    message: 入力内容に誤りがあります
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`VALIDATION_ERROR`: 入力内容に誤りがあります"
+        "401":
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  value:
+                    code: UNAUTHORIZED
+                    details: []
+                    message: ログインしてください
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`UNAUTHORIZED`: ログインしてください"
+        "403":
+          content:
+            application/json:
+              examples:
+                FORBIDDEN:
+                  value:
+                    code: FORBIDDEN
+                    details: []
+                    message: この操作は許可されていません
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`FORBIDDEN`: この操作は許可されていません"
+        "404":
+          content:
+            application/json:
+              examples:
+                POST_NOT_FOUND:
+                  value:
+                    code: POST_NOT_FOUND
+                    details: []
+                    message: この投稿は存在しないか、削除されました
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`POST_NOT_FOUND`: この投稿は存在しないか、削除されました"
+        "500":
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  value:
+                    code: INTERNAL_ERROR
+                    details: []
+                    message: サーバでエラーが発生しました
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`INTERNAL_ERROR`: サーバでエラーが発生しました"
+      summary: "A13: 投稿の削除"
+      tags:
+      - 投稿
+    get:
+      operationId: getPost
+      parameters:
+      - in: path
+        name: postId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostResponse"
+          description: OK
+        "400":
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    code: VALIDATION_ERROR
+                    details: []
+                    message: 入力内容に誤りがあります
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`VALIDATION_ERROR`: 入力内容に誤りがあります"
+        "401":
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  value:
+                    code: UNAUTHORIZED
+                    details: []
+                    message: ログインしてください
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`UNAUTHORIZED`: ログインしてください"
+        "404":
+          content:
+            application/json:
+              examples:
+                POST_NOT_FOUND:
+                  value:
+                    code: POST_NOT_FOUND
+                    details: []
+                    message: この投稿は存在しないか、削除されました
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`POST_NOT_FOUND`: この投稿は存在しないか、削除されました"
+        "500":
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  value:
+                    code: INTERNAL_ERROR
+                    details: []
+                    message: サーバでエラーが発生しました
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`INTERNAL_ERROR`: サーバでエラーが発生しました"
+      summary: "A11: 投稿 1 件"
+      tags:
+      - 投稿
+    patch:
+      description: 本文だけ変えられる。本人のみ（F05）。
+      operationId: updatePost
+      parameters:
+      - in: path
+        name: postId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePostRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostResponse"
+          description: OK
+        "400":
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    code: VALIDATION_ERROR
+                    details: []
+                    message: 入力内容に誤りがあります
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`VALIDATION_ERROR`: 入力内容に誤りがあります"
+        "401":
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  value:
+                    code: UNAUTHORIZED
+                    details: []
+                    message: ログインしてください
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`UNAUTHORIZED`: ログインしてください"
+        "403":
+          content:
+            application/json:
+              examples:
+                FORBIDDEN:
+                  value:
+                    code: FORBIDDEN
+                    details: []
+                    message: この操作は許可されていません
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`FORBIDDEN`: この操作は許可されていません"
+        "404":
+          content:
+            application/json:
+              examples:
+                POST_NOT_FOUND:
+                  value:
+                    code: POST_NOT_FOUND
+                    details: []
+                    message: この投稿は存在しないか、削除されました
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`POST_NOT_FOUND`: この投稿は存在しないか、削除されました"
+        "500":
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  value:
+                    code: INTERNAL_ERROR
+                    details: []
+                    message: サーバでエラーが発生しました
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`INTERNAL_ERROR`: サーバでエラーが発生しました"
+      summary: "A12: 投稿の編集"
+      tags:
+      - 投稿
+  /api/v1/posts/{postId}/comments:
+    get:
+      description: 古い順（F08）。
+      operationId: listComments
+      parameters:
+      - in: path
+        name: postId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 50
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageResponseCommentResponse"
+          description: OK
+        "400":
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    code: VALIDATION_ERROR
+                    details: []
+                    message: 入力内容に誤りがあります
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`VALIDATION_ERROR`: 入力内容に誤りがあります"
+        "401":
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  value:
+                    code: UNAUTHORIZED
+                    details: []
+                    message: ログインしてください
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`UNAUTHORIZED`: ログインしてください"
+        "404":
+          content:
+            application/json:
+              examples:
+                POST_NOT_FOUND:
+                  value:
+                    code: POST_NOT_FOUND
+                    details: []
+                    message: この投稿は存在しないか、削除されました
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`POST_NOT_FOUND`: この投稿は存在しないか、削除されました"
+        "500":
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  value:
+                    code: INTERNAL_ERROR
+                    details: []
+                    message: サーバでエラーが発生しました
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`INTERNAL_ERROR`: サーバでエラーが発生しました"
+      summary: "A40: コメント一覧"
+      tags:
+      - コメント
+    post:
+      description: 作成したコメントと、投稿のコメント数を返す（F08）。
+      operationId: createComment
+      parameters:
+      - in: path
+        name: postId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCommentRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateCommentResponse"
+          description: 作成したコメント
+        "400":
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    code: VALIDATION_ERROR
+                    details: []
+                    message: 入力内容に誤りがあります
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`VALIDATION_ERROR`: 入力内容に誤りがあります"
+        "401":
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  value:
+                    code: UNAUTHORIZED
+                    details: []
+                    message: ログインしてください
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`UNAUTHORIZED`: ログインしてください"
+        "404":
+          content:
+            application/json:
+              examples:
+                POST_NOT_FOUND:
+                  value:
+                    code: POST_NOT_FOUND
+                    details: []
+                    message: この投稿は存在しないか、削除されました
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`POST_NOT_FOUND`: この投稿は存在しないか、削除されました"
+        "500":
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  value:
+                    code: INTERNAL_ERROR
+                    details: []
+                    message: サーバでエラーが発生しました
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`INTERNAL_ERROR`: サーバでエラーが発生しました"
+      summary: "A41: コメントする"
+      tags:
+      - コメント
+  /api/v1/posts/{postId}/likes:
+    get:
+      operationId: listLikers
+      parameters:
+      - in: path
+        name: postId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 50
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageResponseUserListItem"
+          description: OK
+        "400":
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    code: VALIDATION_ERROR
+                    details: []
+                    message: 入力内容に誤りがあります
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`VALIDATION_ERROR`: 入力内容に誤りがあります"
+        "401":
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  value:
+                    code: UNAUTHORIZED
+                    details: []
+                    message: ログインしてください
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`UNAUTHORIZED`: ログインしてください"
+        "404":
+          content:
+            application/json:
+              examples:
+                POST_NOT_FOUND:
+                  value:
+                    code: POST_NOT_FOUND
+                    details: []
+                    message: この投稿は存在しないか、削除されました
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`POST_NOT_FOUND`: この投稿は存在しないか、削除されました"
+        "500":
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  value:
+                    code: INTERNAL_ERROR
+                    details: []
+                    message: サーバでエラーが発生しました
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`INTERNAL_ERROR`: サーバでエラーが発生しました"
+      summary: "A32: いいねしたユーザ一覧"
+      tags:
+      - いいね
+  /api/v1/posts/{postId}/likes/me:
+    delete:
+      description: いいねしていなくても成功する（冪等、F07）。
+      operationId: unlikePost
+      parameters:
+      - in: path
+        name: postId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LikeStatusResponse"
+          description: OK
+        "400":
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    code: VALIDATION_ERROR
+                    details: []
+                    message: 入力内容に誤りがあります
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`VALIDATION_ERROR`: 入力内容に誤りがあります"
+        "401":
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  value:
+                    code: UNAUTHORIZED
+                    details: []
+                    message: ログインしてください
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`UNAUTHORIZED`: ログインしてください"
+        "404":
+          content:
+            application/json:
+              examples:
+                POST_NOT_FOUND:
+                  value:
+                    code: POST_NOT_FOUND
+                    details: []
+                    message: この投稿は存在しないか、削除されました
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`POST_NOT_FOUND`: この投稿は存在しないか、削除されました"
+        "500":
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  value:
+                    code: INTERNAL_ERROR
+                    details: []
+                    message: サーバでエラーが発生しました
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`INTERNAL_ERROR`: サーバでエラーが発生しました"
+      summary: "A31: いいねを取り消す"
+      tags:
+      - いいね
+    put:
+      description: いいね済みでも成功し、件数は増えない（冪等、F07）。
+      operationId: likePost
+      parameters:
+      - in: path
+        name: postId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LikeStatusResponse"
+          description: OK
+        "400":
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    code: VALIDATION_ERROR
+                    details: []
+                    message: 入力内容に誤りがあります
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`VALIDATION_ERROR`: 入力内容に誤りがあります"
+        "401":
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  value:
+                    code: UNAUTHORIZED
+                    details: []
+                    message: ログインしてください
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`UNAUTHORIZED`: ログインしてください"
+        "404":
+          content:
+            application/json:
+              examples:
+                POST_NOT_FOUND:
+                  value:
+                    code: POST_NOT_FOUND
+                    details: []
+                    message: この投稿は存在しないか、削除されました
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`POST_NOT_FOUND`: この投稿は存在しないか、削除されました"
+        "500":
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  value:
+                    code: INTERNAL_ERROR
+                    details: []
+                    message: サーバでエラーが発生しました
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`INTERNAL_ERROR`: サーバでエラーが発生しました"
+      summary: "A30: いいねする"
+      tags:
+      - いいね
+  /api/v1/timeline:
+    get:
+      description: 新しい順。type は all（すべて）か following（フォロー中）（F06）。
+      operationId: getTimeline
+      parameters:
+      - in: query
+        name: type
+        required: false
+        schema:
+          type: string
+          default: all
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 50
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageResponsePostResponse"
+          description: OK
+        "400":
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    code: VALIDATION_ERROR
+                    details: []
+                    message: 入力内容に誤りがあります
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`VALIDATION_ERROR`: 入力内容に誤りがあります"
+        "401":
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  value:
+                    code: UNAUTHORIZED
+                    details: []
+                    message: ログインしてください
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`UNAUTHORIZED`: ログインしてください"
+        "500":
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  value:
+                    code: INTERNAL_ERROR
+                    details: []
+                    message: サーバでエラーが発生しました
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`INTERNAL_ERROR`: サーバでエラーが発生しました"
+      summary: "A20: タイムライン"
+      tags:
+      - タイムライン
+  /api/v1/timeline/new-count:
+    get:
+      description: since（取得済みのタイムラインの先頭の投稿 id）より新しい、他のユーザの投稿の数。最大 100（F06）。
+      operationId: countNewPosts
+      parameters:
+      - in: query
+        name: type
+        required: false
+        schema:
+          type: string
+          default: all
+      - in: query
+        name: since
+        required: true
+        schema:
+          type: integer
+          format: int64
+          minimum: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NewPostCountResponse"
+          description: OK
+        "400":
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    code: VALIDATION_ERROR
+                    details: []
+                    message: 入力内容に誤りがあります
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`VALIDATION_ERROR`: 入力内容に誤りがあります"
+        "401":
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  value:
+                    code: UNAUTHORIZED
+                    details: []
+                    message: ログインしてください
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`UNAUTHORIZED`: ログインしてください"
+        "500":
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  value:
+                    code: INTERNAL_ERROR
+                    details: []
+                    message: サーバでエラーが発生しました
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`INTERNAL_ERROR`: サーバでエラーが発生しました"
+      summary: "A21: 新着の投稿の数"
+      tags:
+      - タイムライン
+  /api/v1/users/me:
+    patch:
+      description: 表示名・自己紹介を変える（F09）。
+      operationId: updateMyProfile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProfileRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileResponse"
+          description: OK
+        "400":
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    code: VALIDATION_ERROR
+                    details: []
+                    message: 入力内容に誤りがあります
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`VALIDATION_ERROR`: 入力内容に誤りがあります"
+        "401":
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  value:
+                    code: UNAUTHORIZED
+                    details: []
+                    message: ログインしてください
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`UNAUTHORIZED`: ログインしてください"
+        "500":
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  value:
+                    code: INTERNAL_ERROR
+                    details: []
+                    message: サーバでエラーが発生しました
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`INTERNAL_ERROR`: サーバでエラーが発生しました"
+      summary: "A52: プロフィール編集"
+      tags:
+      - ユーザ
+  /api/v1/users/me/avatar:
+    delete:
+      operationId: deleteMyAvatar
+      responses:
+        "204":
+          description: 既定に戻した
+        "400":
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    code: VALIDATION_ERROR
+                    details: []
+                    message: 入力内容に誤りがあります
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`VALIDATION_ERROR`: 入力内容に誤りがあります"
+        "401":
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  value:
+                    code: UNAUTHORIZED
+                    details: []
+                    message: ログインしてください
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`UNAUTHORIZED`: ログインしてください"
+        "500":
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  value:
+                    code: INTERNAL_ERROR
+                    details: []
+                    message: サーバでエラーが発生しました
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`INTERNAL_ERROR`: サーバでエラーが発生しました"
+      summary: "A54: アイコンを既定に戻す"
+      tags:
+      - ユーザ
+    put:
+      description: multipart/form-data の avatar で送る。JPEG・PNG・WebP、2MB 以下（F09）。
+      operationId: changeMyAvatar
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                avatar:
+                  type: string
+                  format: binary
+              required:
+              - avatar
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AvatarResponse"
+          description: OK
+        "400":
+          content:
+            application/json:
+              examples:
+                UNSUPPORTED_IMAGE_TYPE:
+                  value:
+                    code: UNSUPPORTED_IMAGE_TYPE
+                    details: []
+                    message: 対応していない画像形式です
+                VALIDATION_ERROR:
+                  value:
+                    code: VALIDATION_ERROR
+                    details: []
+                    message: 入力内容に誤りがあります
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: |-
+            `VALIDATION_ERROR`: 入力内容に誤りがあります
+
+            `UNSUPPORTED_IMAGE_TYPE`: 対応していない画像形式です
+        "401":
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  value:
+                    code: UNAUTHORIZED
+                    details: []
+                    message: ログインしてください
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`UNAUTHORIZED`: ログインしてください"
+        "413":
+          content:
+            application/json:
+              examples:
+                IMAGE_TOO_LARGE:
+                  value:
+                    code: IMAGE_TOO_LARGE
+                    details: []
+                    message: 画像が大きすぎます
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`IMAGE_TOO_LARGE`: 画像が大きすぎます"
+        "500":
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  value:
+                    code: INTERNAL_ERROR
+                    details: []
+                    message: サーバでエラーが発生しました
+                STORAGE_ERROR:
+                  value:
+                    code: STORAGE_ERROR
+                    details: []
+                    message: 画像のアップロードに失敗しました。もう一度お試しください
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: |-
+            `STORAGE_ERROR`: 画像のアップロードに失敗しました。もう一度お試しください
+
+            `INTERNAL_ERROR`: サーバでエラーが発生しました
+      summary: "A53: アイコン変更"
+      tags:
+      - ユーザ
+  /api/v1/users/{username}:
+    get:
+      operationId: getProfile
+      parameters:
+      - in: path
+        name: username
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileResponse"
+          description: OK
+        "400":
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    code: VALIDATION_ERROR
+                    details: []
+                    message: 入力内容に誤りがあります
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`VALIDATION_ERROR`: 入力内容に誤りがあります"
+        "401":
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  value:
+                    code: UNAUTHORIZED
+                    details: []
+                    message: ログインしてください
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`UNAUTHORIZED`: ログインしてください"
+        "404":
+          content:
+            application/json:
+              examples:
+                USER_NOT_FOUND:
+                  value:
+                    code: USER_NOT_FOUND
+                    details: []
+                    message: このユーザは存在しません
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`USER_NOT_FOUND`: このユーザは存在しません"
+        "500":
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  value:
+                    code: INTERNAL_ERROR
+                    details: []
+                    message: サーバでエラーが発生しました
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`INTERNAL_ERROR`: サーバでエラーが発生しました"
+      summary: "A50: プロフィール"
+      tags:
+      - ユーザ
+  /api/v1/users/{username}/follow:
+    delete:
+      description: フォローしていなくても成功する（冪等、F10）。
+      operationId: unfollow
+      parameters:
+      - in: path
+        name: username
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FollowStatusResponse"
+          description: OK
+        "400":
+          content:
+            application/json:
+              examples:
+                CANNOT_FOLLOW_SELF:
+                  value:
+                    code: CANNOT_FOLLOW_SELF
+                    details: []
+                    message: 自分自身はフォローできません
+                VALIDATION_ERROR:
+                  value:
+                    code: VALIDATION_ERROR
+                    details: []
+                    message: 入力内容に誤りがあります
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: |-
+            `VALIDATION_ERROR`: 入力内容に誤りがあります
+
+            `CANNOT_FOLLOW_SELF`: 自分自身はフォローできません
+        "401":
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  value:
+                    code: UNAUTHORIZED
+                    details: []
+                    message: ログインしてください
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`UNAUTHORIZED`: ログインしてください"
+        "404":
+          content:
+            application/json:
+              examples:
+                USER_NOT_FOUND:
+                  value:
+                    code: USER_NOT_FOUND
+                    details: []
+                    message: このユーザは存在しません
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`USER_NOT_FOUND`: このユーザは存在しません"
+        "500":
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  value:
+                    code: INTERNAL_ERROR
+                    details: []
+                    message: サーバでエラーが発生しました
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`INTERNAL_ERROR`: サーバでエラーが発生しました"
+      summary: "A61: フォロー解除"
+      tags:
+      - フォロー
+    put:
+      description: フォロー済みでも成功し、件数は増えない（冪等、F10）。
+      operationId: follow
+      parameters:
+      - in: path
+        name: username
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FollowStatusResponse"
+          description: OK
+        "400":
+          content:
+            application/json:
+              examples:
+                CANNOT_FOLLOW_SELF:
+                  value:
+                    code: CANNOT_FOLLOW_SELF
+                    details: []
+                    message: 自分自身はフォローできません
+                VALIDATION_ERROR:
+                  value:
+                    code: VALIDATION_ERROR
+                    details: []
+                    message: 入力内容に誤りがあります
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: |-
+            `VALIDATION_ERROR`: 入力内容に誤りがあります
+
+            `CANNOT_FOLLOW_SELF`: 自分自身はフォローできません
+        "401":
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  value:
+                    code: UNAUTHORIZED
+                    details: []
+                    message: ログインしてください
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`UNAUTHORIZED`: ログインしてください"
+        "404":
+          content:
+            application/json:
+              examples:
+                USER_NOT_FOUND:
+                  value:
+                    code: USER_NOT_FOUND
+                    details: []
+                    message: このユーザは存在しません
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`USER_NOT_FOUND`: このユーザは存在しません"
+        "500":
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  value:
+                    code: INTERNAL_ERROR
+                    details: []
+                    message: サーバでエラーが発生しました
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`INTERNAL_ERROR`: サーバでエラーが発生しました"
+      summary: "A60: フォローする"
+      tags:
+      - フォロー
+  /api/v1/users/{username}/followers:
+    get:
+      description: フォローされた日時の新しい順（F10）。
+      operationId: listFollowers
+      parameters:
+      - in: path
+        name: username
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 50
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageResponseUserListItem"
+          description: OK
+        "400":
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    code: VALIDATION_ERROR
+                    details: []
+                    message: 入力内容に誤りがあります
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`VALIDATION_ERROR`: 入力内容に誤りがあります"
+        "401":
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  value:
+                    code: UNAUTHORIZED
+                    details: []
+                    message: ログインしてください
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`UNAUTHORIZED`: ログインしてください"
+        "404":
+          content:
+            application/json:
+              examples:
+                USER_NOT_FOUND:
+                  value:
+                    code: USER_NOT_FOUND
+                    details: []
+                    message: このユーザは存在しません
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`USER_NOT_FOUND`: このユーザは存在しません"
+        "500":
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  value:
+                    code: INTERNAL_ERROR
+                    details: []
+                    message: サーバでエラーが発生しました
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`INTERNAL_ERROR`: サーバでエラーが発生しました"
+      summary: "A63: フォロワー一覧"
+      tags:
+      - フォロー
+  /api/v1/users/{username}/following:
+    get:
+      description: フォローした日時の新しい順（F10）。
+      operationId: listFollowing
+      parameters:
+      - in: path
+        name: username
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 50
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageResponseUserListItem"
+          description: OK
+        "400":
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    code: VALIDATION_ERROR
+                    details: []
+                    message: 入力内容に誤りがあります
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`VALIDATION_ERROR`: 入力内容に誤りがあります"
+        "401":
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  value:
+                    code: UNAUTHORIZED
+                    details: []
+                    message: ログインしてください
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`UNAUTHORIZED`: ログインしてください"
+        "404":
+          content:
+            application/json:
+              examples:
+                USER_NOT_FOUND:
+                  value:
+                    code: USER_NOT_FOUND
+                    details: []
+                    message: このユーザは存在しません
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`USER_NOT_FOUND`: このユーザは存在しません"
+        "500":
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  value:
+                    code: INTERNAL_ERROR
+                    details: []
+                    message: サーバでエラーが発生しました
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`INTERNAL_ERROR`: サーバでエラーが発生しました"
+      summary: "A62: フォロー中一覧"
+      tags:
+      - フォロー
+  /api/v1/users/{username}/posts:
+    get:
+      description: 新しい順（F09）。
+      operationId: listUserPosts
+      parameters:
+      - in: path
+        name: username
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 50
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageResponsePostResponse"
+          description: OK
+        "400":
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    code: VALIDATION_ERROR
+                    details: []
+                    message: 入力内容に誤りがあります
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`VALIDATION_ERROR`: 入力内容に誤りがあります"
+        "401":
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  value:
+                    code: UNAUTHORIZED
+                    details: []
+                    message: ログインしてください
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`UNAUTHORIZED`: ログインしてください"
+        "404":
+          content:
+            application/json:
+              examples:
+                USER_NOT_FOUND:
+                  value:
+                    code: USER_NOT_FOUND
+                    details: []
+                    message: このユーザは存在しません
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`USER_NOT_FOUND`: このユーザは存在しません"
+        "500":
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  value:
+                    code: INTERNAL_ERROR
+                    details: []
+                    message: サーバでエラーが発生しました
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "`INTERNAL_ERROR`: サーバでエラーが発生しました"
+      summary: "A51: ユーザの投稿一覧"
+      tags:
+      - ユーザ
+components:
+  schemas:
+    AuthResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+          description: "Authorization: Bearer に付けるアクセストークン（JWT）"
+        expiresIn:
+          type: integer
+          format: int64
+          description: accessToken の有効期間（秒）
+          example: 900
+        user:
+          $ref: "#/components/schemas/UserSummary"
+    AvatarResponse:
+      type: object
+      properties:
+        avatarUrl:
+          type: string
+    CommentResponse:
+      type: object
+      properties:
+        author:
+          $ref: "#/components/schemas/UserSummary"
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        id:
+          type: integer
+          format: int64
+        isMine:
+          type: boolean
+        postId:
+          type: integer
+          format: int64
+    CreateCommentRequest:
+      type: object
+      properties:
+        content:
+          type: string
+          description: 本文（1〜280 文字）
+    CreateCommentResponse:
+      type: object
+      properties:
+        comment:
+          $ref: "#/components/schemas/CommentResponse"
+        commentCount:
+          type: integer
+          format: int64
+    CreatePostForm:
+      type: object
+      properties:
+        content:
+          type: string
+          description: 本文（280 文字まで。画像があれば省略できる）
+        images:
+          type: array
+          description: 画像（JPEG・PNG・GIF・WebP、1 枚 5MB 以下、4 枚まで。送った順に並ぶ）
+          items:
+            type: string
+            format: binary
+    DeleteCommentResponse:
+      type: object
+      properties:
+        commentCount:
+          type: integer
+          format: int64
+        postId:
+          type: integer
+          format: int64
+    ErrorResponse:
+      type: object
+      properties:
+        code:
+          type: string
+        details:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldErrorDetail"
+        message:
+          type: string
+    FieldErrorDetail:
+      type: object
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+    FollowStatusResponse:
+      type: object
+      properties:
+        followerCount:
+          type: integer
+          format: int64
+        isFollowedBy:
+          type: boolean
+        isFollowing:
+          type: boolean
+        username:
+          type: string
+    LikeStatusResponse:
+      type: object
+      properties:
+        likeCount:
+          type: integer
+          format: int64
+        likedByMe:
+          type: boolean
+        postId:
+          type: integer
+          format: int64
+    LoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+        password:
+          type: string
+          minLength: 1
+      required:
+      - email
+      - password
+    NewPostCountResponse:
+      type: object
+      properties:
+        count:
+          type: integer
+          format: int32
+    PageResponseCommentResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommentResponse"
+        nextCursor:
+          type:
+          - string
+          - "null"
+          description: 次のページを取得するときに cursor に送る値。null なら最後のページ。中身は解釈しない
+    PageResponsePostResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PostResponse"
+        nextCursor:
+          type:
+          - string
+          - "null"
+          description: 次のページを取得するときに cursor に送る値。null なら最後のページ。中身は解釈しない
+    PageResponseUserListItem:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserListItem"
+        nextCursor:
+          type:
+          - string
+          - "null"
+          description: 次のページを取得するときに cursor に送る値。null なら最後のページ。中身は解釈しない
+    PostImageResponse:
+      type: object
+      properties:
+        height:
+          type: integer
+          format: int32
+        sortOrder:
+          type: integer
+          format: int32
+        url:
+          type: string
+        width:
+          type: integer
+          format: int32
+    PostResponse:
+      type: object
+      properties:
+        author:
+          $ref: "#/components/schemas/UserSummary"
+        commentCount:
+          type: integer
+          format: int64
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        editedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+          description: 最後に編集した日時。編集していなければ null
+        id:
+          type: integer
+          format: int64
+        images:
+          type: array
+          items:
+            $ref: "#/components/schemas/PostImageResponse"
+        isMine:
+          type: boolean
+        likeCount:
+          type: integer
+          format: int64
+        likedByMe:
+          type: boolean
+    ProfileResponse:
+      type: object
+      properties:
+        avatarUrl:
+          type: string
+        bio:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        displayName:
+          type: string
+        followerCount:
+          type: integer
+          format: int64
+        followingCount:
+          type: integer
+          format: int64
+        isFollowedBy:
+          type: boolean
+        isFollowing:
+          type: boolean
+        isMe:
+          type: boolean
+        postCount:
+          type: integer
+          format: int64
+        username:
+          type: string
+    RegisterRequest:
+      type: object
+      properties:
+        displayName:
+          type: string
+          maxLength: 50
+          minLength: 1
+        email:
+          type: string
+          format: email
+          maxLength: 255
+          minLength: 0
+        password:
+          type: string
+          format: password
+          description: 8 文字以上で、英字と数字を両方含める
+        username:
+          type: string
+          description: ユーザID。3〜15 文字の半角英数字と _。me などの予約語は使えない
+          example: hanako
+          pattern: "^[A-Za-z0-9_]{3,15}$"
+      required:
+      - displayName
+      - email
+      - password
+      - username
+    UpdatePostRequest:
+      type: object
+      properties:
+        content:
+          type: string
+          description: 本文（280 文字まで。画像がない投稿では空にできない）
+    UpdateProfileRequest:
+      type: object
+      properties:
+        bio:
+          type: string
+        displayName:
+          type: string
+          maxLength: 50
+          minLength: 1
+      required:
+      - displayName
+    UserListItem:
+      type: object
+      properties:
+        avatarUrl:
+          type: string
+        bio:
+          type: string
+        displayName:
+          type: string
+        isFollowedBy:
+          type: boolean
+        isFollowing:
+          type: boolean
+        isMe:
+          type: boolean
+        username:
+          type: string
+    UserSummary:
+      type: object
+      properties:
+        avatarUrl:
+          type: string
+        displayName:
+          type: string
+        username:
+          type: string
+  securitySchemes:
+    bearerAuth:
+      bearerFormat: JWT
+      description: アクセストークン（有効期間 15 分、F02）
+      scheme: bearer
+      type: http

@@ -60,7 +60,8 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/health", "/actuator/health/**")
                 .permitAll()
                 // Swagger UI（local プロファイルのときだけ有効。本番では 404 になる）
-                .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**")
+                .requestMatchers(
+                    "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/v3/api-docs.yaml")
                 .permitAll()
                 .requestMatchers("/error")
                 .permitAll()

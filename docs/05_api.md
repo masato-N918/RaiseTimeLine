@@ -158,4 +158,27 @@
 `POST /posts/{id}/like` だと、2回送ると「2回いいね」の意味になってしまいます。`PUT .../likes/me`（「自分のいいねがある状態にする」）と `DELETE .../likes/me`（「ない状態にする」）にすると、何度送っても結果が同じ（**冪等**）になり、連打や通信の再送に強くなります。
 
 ## 4. API仕様書の自動生成
-実装時は springdoc-openapi を導入し、`/swagger-ui.html` で API 仕様を確認・試せるようにします（本番では無効にする）。
+springdoc-openapi で、実装（Controller・DTO・注釈）から OpenAPI 3.1 の仕様書を生成します。
+
+| 確認方法 | 内容 |
+|---|---|
+| [`docs/api/openapi.yaml`](api/openapi.yaml) | 生成した仕様書（コミット済み）。サーバを起動しなくても読め、PR で API の変更が差分として見える |
+| Swagger UI（`http://localhost:8080/swagger-ui.html`） | `local` プロファイルのときだけ有効。右上の Authorize にアクセストークンを入れると、認証が必要な API も試せる。本番では `/v3/api-docs`・Swagger UI とも 404 |
+
+### 4.1 生成の仕組み
+- `OpenApiDocumentTest` が MockMvc で `/v3/api-docs.yaml` を取得し、コミット済みの `docs/api/openapi.yaml` と比べる。**違えば `./gradlew test` が失敗する**ので、実装と仕様書のずれに気づける
+- API を変えたら `./gradlew updateOpenApi`（`backend/` で実行）で仕様書を書き換え、同じ PR でコミットする
+- テストの仕組み（Testcontainers）で動くので、DB・S3 の準備やサーバの起動は不要（Docker は必要）
+
+### 4.2 注釈の書き方
+| 書くこと | 書き方 |
+|---|---|
+| 機能のまとまり | クラスに `@Tag(name = OpenApiConfig.TAG_POST)`（タグの順番・説明は `OpenApiConfig` に定義） |
+| API 番号・概要 | `@Operation(operationId = "createPost", summary = "A10: 投稿", description = "...")`。operationId は一意で安定した名前にする |
+| 成功時のステータス | 200 以外（201・204）は `@ApiResponse(responseCode = "201", description = "...")` |
+| その API 固有のエラー | `@ApiErrors({ErrorCode.FORBIDDEN, ErrorCode.POST_NOT_FOUND})`。ステータス・説明・例は `ErrorCode` から組み立てる |
+| 全 API 共通のエラー | 書かない。400 `VALIDATION_ERROR`・500 `INTERNAL_ERROR`、認証が必要な API には 401 `UNAUTHORIZED` を自動で付ける |
+| 認証が不要な API | `@SecurityRequirements`（中身なし）で全体の Bearer 認証を外す |
+| 項目の説明 | 入力チェック（`@Size`・`@Pattern` など）は自動で反映される。独自の検証や分かりにくい項目だけ `@Schema(description = ...)` を付ける |
+
+- 業務ルール・受け入れ条件の正は、これまでどおり機能定義書（`docs/02_features/`）。`openapi.yaml` は、実装から生成したリクエスト・レスポンスの形の一覧として使う
