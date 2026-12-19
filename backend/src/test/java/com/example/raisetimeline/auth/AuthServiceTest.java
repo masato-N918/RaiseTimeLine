@@ -16,13 +16,17 @@ import com.example.raisetimeline.common.ErrorCode;
 import com.example.raisetimeline.storage.InMemoryImageStorage;
 import com.example.raisetimeline.user.User;
 import com.example.raisetimeline.user.UserRepository;
+import java.sql.SQLException;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -100,6 +104,32 @@ class AuthServiceTest {
             ApiException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.EMAIL_TAKEN));
   }
 
+  /** 事前の確認をすり抜けて同時に登録された場合は、DB の一意制約の名前から USERNAME_TAKEN・EMAIL_TAKEN に変える。 */
+  @ParameterizedTest
+  @CsvSource({"users_username_key, USERNAME_TAKEN", "users_email_key, EMAIL_TAKEN"})
+  void registerTranslatesConcurrentUniqueViolation(String constraint, ErrorCode expected) {
+    when(userRepository.saveAndFlush(any(User.class))).thenThrow(uniqueViolation(constraint));
+
+    assertThatThrownBy(() ->
+            authService.register(
+                new RegisterRequest("taro_dev", "たろう", "taro@example.com", "passw0rd123")))
+        .isInstanceOfSatisfying(
+            ApiException.class, e -> assertThat(e.errorCode()).isEqualTo(expected));
+    verify(refreshTokenService, never()).issue(any());
+  }
+
+  /** 想定していない制約違反は、そのまま投げ直す（500 として扱われる）。 */
+  @Test
+  void registerRethrowsOtherIntegrityViolation() {
+    DataIntegrityViolationException other = uniqueViolation("users_username_check");
+    when(userRepository.saveAndFlush(any(User.class))).thenThrow(other);
+
+    assertThatThrownBy(() ->
+            authService.register(
+                new RegisterRequest("taro_dev", "たろう", "taro@example.com", "passw0rd123")))
+        .isSameAs(other);
+  }
+
   @Test
   void loginSucceedsWithCorrectPassword() {
     User user =
@@ -162,6 +192,16 @@ class AuthServiceTest {
     assertThatThrownBy(() -> authService.me(99L))
         .isInstanceOfSatisfying(
             ApiException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.UNAUTHORIZED));
+  }
+
+  /**
+   * Spring が Hibernate の例外を包んだ形（DataIntegrityViolationException → ConstraintViolationException）。
+   */
+  private static DataIntegrityViolationException uniqueViolation(String constraint) {
+    return new DataIntegrityViolationException(
+        "could not execute statement",
+        new org.hibernate.exception.ConstraintViolationException(
+            "duplicate key", new SQLException("duplicate key", "23505"), constraint));
   }
 
   private static User withId(User user) {

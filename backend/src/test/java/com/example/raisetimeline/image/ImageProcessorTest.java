@@ -17,6 +17,7 @@ import java.util.Set;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /** 画像の検証とメタデータの削除（NFR-05、F09 4章）。 */
@@ -88,6 +89,21 @@ class ImageProcessorTest {
     assertError(() -> processor.process(png, ImagePolicy.AVATAR), ErrorCode.UNSUPPORTED_IMAGE_TYPE);
   }
 
+  /** 幅・高さが 0 の画像は、形式が合っていても受け付けない。 */
+  @ParameterizedTest
+  @CsvSource({"0, 10", "10, 0"})
+  void rejectsZeroDimension(int width, int height) {
+    byte[] png = TestImages.pngHeaderOnly(width, height);
+    assertError(() -> processor.process(png, ImagePolicy.AVATAR), ErrorCode.UNSUPPORTED_IMAGE_TYPE);
+  }
+
+  /** 中身が JPEG・PNG・GIF・WebP でもない RIFF（WAV など）。 */
+  @Test
+  void rejectsRiffThatIsNotWebp() {
+    byte[] wav = "RIFF\0\0\0\0WAVEfmt ".getBytes(StandardCharsets.ISO_8859_1);
+    assertError(() -> processor.process(wav, ALL_FORMATS), ErrorCode.UNSUPPORTED_IMAGE_TYPE);
+  }
+
   @Test
   void errorHasFieldAndMessageOfPolicy() {
     assertThatThrownBy(() -> processor.process(new byte[] {1, 2, 3}, ImagePolicy.AVATAR))
@@ -134,6 +150,47 @@ class ImageProcessorTest {
     // 元の左半分（赤）が上に、右半分（青）が下に来る
     assertThat(isReddish(decoded.getRGB(4, 3))).isTrue();
     assertThat(isReddish(decoded.getRGB(4, 12))).isFalse();
+  }
+
+  /** EXIF の向き 2〜8 すべて。元画像は 16x8 で左半分が赤・右半分が青。5〜8 は縦横が入れ替わる。 */
+  @ParameterizedTest(name = "Orientation={0}")
+  @CsvSource({
+    // 向き, 幅, 高さ, 赤の点, 青の点
+    "2, 16, 8, 12, 4, 3, 4", // 左右反転：赤が右へ
+    "3, 16, 8, 12, 4, 3, 4", // 180 度：赤が右へ
+    "4, 16, 8, 3, 4, 12, 4", // 上下反転：左右はそのまま
+    "5, 8, 16, 4, 3, 4, 12", // 転置：赤が上へ
+    "6, 8, 16, 4, 3, 4, 12", // 右に 90 度：赤が上へ
+    "7, 8, 16, 4, 12, 4, 3", // 反転転置：赤が下へ
+    "8, 8, 16, 4, 12, 4, 3", // 左に 90 度：赤が下へ
+  })
+  void appliesEveryOrientation(
+      int orientation, int width, int height, int redX, int redY, int blueX, int blueY)
+      throws Exception {
+    ProcessedImage image =
+        processor.process(TestImages.jpegWithExif(16, 8, orientation), ImagePolicy.AVATAR);
+
+    assertThat(image.width()).isEqualTo(width);
+    assertThat(image.height()).isEqualTo(height);
+    BufferedImage decoded = decode(image.data());
+    assertThat(decoded.getWidth()).isEqualTo(width);
+    assertThat(decoded.getHeight()).isEqualTo(height);
+    assertThat(isReddish(decoded.getRGB(redX, redY))).isTrue();
+    assertThat(isReddish(decoded.getRGB(blueX, blueY))).isFalse();
+    assertThat(read(image.data()).getFirstDirectoryOfType(ExifIFD0Directory.class)).isNull();
+  }
+
+  /** 範囲外の向き（0・9）は「補正なし」として扱い、再エンコードしない。 */
+  @ParameterizedTest
+  @ValueSource(ints = {0, 9})
+  void ignoresOutOfRangeOrientation(int orientation) throws Exception {
+    byte[] original = TestImages.jpegWithExif(16, 8, orientation);
+
+    ProcessedImage image = processor.process(original, ImagePolicy.AVATAR);
+
+    assertThat(image.width()).isEqualTo(16);
+    assertThat(image.height()).isEqualTo(8);
+    assertThat(image.data()).hasSize(original.length - (4 + 6 + TestImages.tiff(1).length));
   }
 
   @Test
