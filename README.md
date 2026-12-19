@@ -83,6 +83,7 @@ npm run dev   # http://localhost:5173 を開く。/api は Vite が localhost:80
 | 6 | [技術スタック](docs/06_tech_stack.md) | 使用技術とバージョン |
 | 7 | [インフラ構成](docs/07_infrastructure.md) | AWS構成図・ローカル構成図 |
 | 8 | [開発計画](docs/08_dev_plan.md) | マイルストーン・テスト方針 |
+| 9 | [ログ設計](docs/09_logging.md) | ログの形式・出すもの／出さないもの |
 
 ### 読む順番・更新の流れ
 
