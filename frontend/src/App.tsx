@@ -9,6 +9,7 @@ import { NotFoundPage } from './pages/NotFoundPage'
 import { PostDetailPage } from './pages/PostDetailPage'
 import { ProfileEditPage } from './pages/ProfileEditPage'
 import { ProfilePage } from './pages/ProfilePage'
+import { SearchPage } from './pages/SearchPage'
 import { SignupPage } from './pages/SignupPage'
 
 /** 画面のルーティング（docs/03_screens.md 1章）。 */
@@ -33,6 +34,7 @@ export function App() {
             path="/users/:username/followers"
             element={<FollowListPage key="followers" kind="followers" />}
           />
+          <Route path="/search" element={<SearchPage />} />
           <Route path="/settings/profile" element={<ProfileEditPage />} />
         </Route>
       </Route>

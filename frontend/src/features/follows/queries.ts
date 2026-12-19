@@ -9,6 +9,7 @@ import type { Page } from '../../api/posts'
 import type { Profile, UserListItem } from '../../api/users'
 import { useAuth } from '../auth/authContext'
 import { postKeys } from '../posts/queries'
+import { searchKeys } from '../search/keyword'
 import { profileKeys } from '../users/keys'
 
 /** フォロー（F10）のクエリキーと、フォロー・解除のあとのキャッシュ更新。 */
@@ -21,9 +22,14 @@ export const followKeys = {
 
 type UserListData = InfiniteData<Page<UserListItem>, string | undefined>
 
-/** ユーザ一覧のキャッシュ：フォロー中一覧・フォロワー一覧（['follow-list', …]）と、いいねしたユーザ一覧（['post', id, 'likes']）。 */
+/**
+ * ユーザ一覧のキャッシュ：フォロー中一覧・フォロワー一覧（['follow-list', …]）、ユーザ検索の結果（['user-search', …]）と、
+ * いいねしたユーザ一覧（['post', id, 'likes']）。
+ */
 const isUserList = (key: readonly unknown[]) =>
-  key[0] === followKeys.all[0] || (key[0] === 'post' && key[2] === 'likes')
+  key[0] === followKeys.all[0] ||
+  key[0] === searchKeys.all[0] ||
+  (key[0] === 'post' && key[2] === 'likes')
 
 /** プロフィールと、読み込み済みのユーザ一覧に出ている username の行を書き換える。 */
 function updateUserEverywhere(

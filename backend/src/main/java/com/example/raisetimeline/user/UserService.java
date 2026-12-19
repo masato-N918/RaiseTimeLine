@@ -14,6 +14,8 @@ import com.example.raisetimeline.storage.ImageStorage;
 import com.example.raisetimeline.user.dto.AvatarResponse;
 import com.example.raisetimeline.user.dto.ProfileResponse;
 import com.example.raisetimeline.user.dto.UpdateProfileRequest;
+import com.example.raisetimeline.user.dto.UserListItem;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -21,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-/** プロフィールの表示・編集と、ユーザの投稿一覧（F09）。 */
+/** プロフィールの表示・編集と、ユーザの投稿一覧（F09）、ユーザ検索（F12）。 */
 @Service
 public class UserService {
 
@@ -31,6 +33,7 @@ public class UserService {
   private final FollowRepository followRepository;
   private final ImageProcessor imageProcessor;
   private final ImageStorage imageStorage;
+  private final UserListAssembler userListAssembler;
 
   public UserService(
       UserRepository userRepository,
@@ -38,13 +41,15 @@ public class UserService {
       PostService postService,
       FollowRepository followRepository,
       ImageProcessor imageProcessor,
-      ImageStorage imageStorage) {
+      ImageStorage imageStorage,
+      UserListAssembler userListAssembler) {
     this.userRepository = userRepository;
     this.postRepository = postRepository;
     this.postService = postService;
     this.followRepository = followRepository;
     this.imageProcessor = imageProcessor;
     this.imageStorage = imageStorage;
+    this.userListAssembler = userListAssembler;
   }
 
   /** プロフィール。ログインしていれば誰のものでも見られる（F09 5章）。 */
@@ -105,6 +110,33 @@ public class UserService {
   public PageResponse<PostResponse> posts(long viewerId, String username, Long cursor, int limit) {
     User author = findByUsername(username);
     return postService.postsByAuthor(viewerId, author.getId(), cursor, limit);
+  }
+
+  /**
+   * ユーザ検索（F12）。username・表示名の部分一致で、「username 完全一致 → 前方一致 → その他」、同じ順位は username の昇順。
+   * 自分も結果に含める。フォロー関係は結果のユーザ id でまとめて 1 本の SQL で取る（N+1 を避ける）。
+   */
+  @Transactional(readOnly = true)
+  public PageResponse<UserListItem> search(long viewerId, String q, String cursor, int limit) {
+    UserSearchKeyword keyword = UserSearchKeyword.parse(q);
+    String pattern = keyword.likeEscaped();
+    List<User> users;
+    if (cursor == null) {
+      users = userRepository.searchFirst(keyword.value(), pattern, limit + 1);
+    } else {
+      UserSearchCursor c = UserSearchCursor.decode(cursor);
+      users =
+          userRepository.searchAfter(keyword.value(), pattern, c.rank(), c.username(), limit + 1);
+    }
+    boolean hasNext = users.size() > limit;
+    List<User> page = hasNext ? users.subList(0, limit) : users;
+    String nextCursor = null;
+    if (hasNext) {
+      User last = page.getLast();
+      nextCursor =
+          new UserSearchCursor(keyword.rankOf(last.getUsername()), last.getUsername()).encode();
+    }
+    return new PageResponse<>(userListAssembler.toItems(page, viewerId), nextCursor);
   }
 
   private ProfileResponse toProfile(User user, long viewerId) {

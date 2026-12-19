@@ -8,9 +8,7 @@ export type UserListItem = {
   avatarUrl: string | null
   bio: string
   isMe: boolean
-  /** フォロー機能（F10、M6）ができるまでは常に false。 */
   isFollowing: boolean
-  /** フォロー機能（F10、M6）ができるまでは常に false。 */
   isFollowedBy: boolean
 }
 
@@ -22,14 +20,10 @@ export type Profile = {
   avatarUrl: string | null
   createdAt: string
   postCount: number
-  /** フォロー機能（F10、M6）ができるまでは常に 0。 */
   followingCount: number
-  /** フォロー機能（F10、M6）ができるまでは常に 0。 */
   followerCount: number
   isMe: boolean
-  /** フォロー機能（F10、M6）ができるまでは常に false。 */
   isFollowing: boolean
-  /** フォロー機能（F10、M6）ができるまでは常に false。 */
   isFollowedBy: boolean
 }
 
@@ -65,4 +59,13 @@ export function uploadAvatar(file: File): Promise<{ avatarUrl: string }> {
 /** A54: 自分のアイコンを既定に戻す。 */
 export function deleteAvatar(): Promise<void> {
   return apiFetch<void>('/users/me/avatar', { method: 'DELETE' })
+}
+
+/** A55: ユーザ検索（ユーザID・表示名の部分一致）。q は正規化済みのキーワード。cursor は前回の nextCursor をそのまま送る。 */
+export function searchUsers(q: string, cursor?: string): Promise<Page<UserListItem>> {
+  const params = new URLSearchParams({ q, limit: '20' })
+  if (cursor) {
+    params.set('cursor', cursor)
+  }
+  return apiFetch<Page<UserListItem>>(`/users?${params}`)
 }
