@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.spring.boot)
     alias(libs.plugins.dependency.management)
     alias(libs.plugins.spotless)
+    jacoco
 }
 
 group = "com.example"
@@ -48,6 +49,30 @@ tasks.withType<Test> {
     useJUnitPlatform()
 }
 
+// テストのカバレッジ（docs/08_dev_plan.md 2章）。./gradlew test のあと build/reports/jacoco/test/html/index.html を開く
+jacoco {
+    toolVersion = libs.versions.jacoco.get()
+}
+
+tasks.jacocoTestReport {
+    reports {
+        xml.required = true
+        html.required = true
+    }
+    // ロジックを持たないクラス（起動クラス・DTO・設定値）は数えない
+    classDirectories.setFrom(
+        files(classDirectories.files.map {
+            fileTree(it) {
+                exclude(
+                    "**/RaiseTimelineApplication*",
+                    "**/dto/**",
+                    "**/*Properties*",
+                )
+            }
+        }),
+    )
+}
+
 spotless {
     java {
         googleJavaFormat()
@@ -61,6 +86,7 @@ spotless {
 val openApiFile = layout.projectDirectory.file("../docs/api/openapi.yaml").asFile
 
 tasks.test {
+    finalizedBy(tasks.jacocoTestReport)
     // 仕様書を手で書き換えたときも、テストをやり直してずれを検知する
     inputs.file(openApiFile).optional().withPropertyName("openApiFile")
     systemProperty("openapi.file", openApiFile.absolutePath)

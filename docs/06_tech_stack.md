@@ -45,6 +45,7 @@ flowchart LR
 | テスト | JUnit Jupiter / Mockito / AssertJ | Boot 管理 | 単体テスト | — |
 | テスト | Spring Boot Test / MockMvc | Boot 管理 | API のテスト | — |
 | テスト | Testcontainers（PostgreSQL） | Boot 管理 | 本物の PostgreSQL を Docker で起動して Repository をテスト | — |
+| カバレッジ | JaCoCo（Gradle の jacoco プラグイン） | 0.8.16（`gradle/libs.versions.toml` で固定） | テストが通った行・分岐の計測（`./gradlew test` でレポートを出す） | Maven Central |
 | 整形 | Spotless（google-java-format） | 最新安定版 | コード整形（NFR-32） | Gradle Plugin Portal |
 
 ### パッケージ構成（案）
@@ -79,6 +80,7 @@ backend/src/main/java/com/example/raisetimeline/
 | スタイル | Tailwind CSS | **4.x** | 素早く画面を作れる | npm |
 | 日時 | date-fns | 最新安定版 | 相対時刻（「3分前」）の表示 | npm |
 | テスト | Vitest + React Testing Library | 最新安定版 | コンポーネントのテスト | npm |
+| カバレッジ | @vitest/coverage-v8 | Vitest と同じ版 | テストが通った行・分岐の計測（`npm run test:coverage`） | npm |
 | テスト（E2E・任意） | Playwright | 最新安定版 | ブラウザでの通しテスト | npm |
 | 静的解析・整形 | ESLint（flat config） + Prettier | 最新安定版 | NFR-32。Vite のテンプレートの既定は oxlint になったが、本プロジェクトは ESLint を使う | npm |
 

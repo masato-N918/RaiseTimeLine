@@ -16,5 +16,12 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // カバレッジ（npm run test:coverage。docs/08_dev_plan.md 2章）。レポートは coverage/index.html
+    coverage: {
+      provider: 'v8',
+      reporter: ['text-summary', 'html'],
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['src/test/**', 'src/main.tsx', 'src/**/*.test.{ts,tsx}'],
+    },
   },
 })
