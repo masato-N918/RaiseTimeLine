@@ -89,6 +89,65 @@ describe('S04 コメント（F08）', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it('すでに削除されていたコメントは一覧から取り除き、コメント数を取り直す（F08 9章）', async () => {
+    const api = fakeApi({
+      ...refresh,
+      // 別のタブで消したので、取り直すとコメント数は 1
+      'GET /posts/1': [
+        () => json(200, post(1, { commentCount: 2 })),
+        () => json(200, post(1, { commentCount: 1 })),
+      ],
+      [commentsKey(1)]: () =>
+        page([comment(10, 1), comment(11, 1, { content: '消す', author: taro, isMine: true })]),
+      'DELETE /comments/11': () =>
+        json(404, {
+          code: 'COMMENT_NOT_FOUND',
+          message: 'このコメントは存在しないか、削除されました',
+        }),
+    })
+    const user = userEvent.setup()
+    renderApp('/posts/1')
+
+    const items = await commentItems()
+    await user.click(within(items[1]).getByRole('button', { name: '削除' }))
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'このコメントを削除しますか？' })).getByRole(
+        'button',
+        { name: '削除する' },
+      ),
+    )
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(await commentItems()).toHaveLength(1)
+    expect(screen.queryByText('消す')).toBeNull()
+    expect(await screen.findByLabelText('コメント 1件')).toBeInTheDocument()
+    expect(api.count('GET /posts/1')).toBe(2)
+  })
+
+  it('削除できなければダイアログにサーバの文言を出し、コメントは残す', async () => {
+    fakeApi({
+      ...refresh,
+      'GET /posts/1': () => json(200, post(1, { commentCount: 1 })),
+      [commentsKey(1)]: () =>
+        page([comment(11, 1, { content: '消す', author: taro, isMine: true })]),
+      'DELETE /comments/11': () =>
+        json(403, { code: 'FORBIDDEN', message: 'この操作は許可されていません' }),
+    })
+    const user = userEvent.setup()
+    renderApp('/posts/1')
+
+    const items = await commentItems()
+    await user.click(within(items[0]).getByRole('button', { name: '削除' }))
+    const dialog = screen.getByRole('dialog', { name: 'このコメントを削除しますか？' })
+    await user.click(within(dialog).getByRole('button', { name: '削除する' }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'この操作は許可されていません',
+    )
+    expect(await commentItems()).toHaveLength(1)
+    expect(screen.getByLabelText('コメント 1件')).toBeInTheDocument()
+  })
+
   it('タイムラインのコメント数を押すと投稿詳細に移る', async () => {
     fakeApi({
       ...refresh,
