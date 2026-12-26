@@ -34,3 +34,6 @@ coverage/
 crash.log
 crash.*.log
 *.tfplan
+
+# パフォーマンステストの実行結果（要約は docs/10_performance_test.md に残す）
+perf/results/

@@ -2,7 +2,7 @@
 
 バックエンドの API が、想定規模のデータと利用者数で性能要件（NFR-11・NFR-13）を満たすかを確かめるための設計です。負荷をかけるツールは [k6](https://grafana.com/docs/k6/latest/) を使います。
 
-> 進捗：計測環境とシードデータ（Issue #43）まで作成済み。k6 のシナリオ（4章）と、最初の計測（7章）はこれから。
+> 進捗：計測環境とシードデータ（Issue #43）、k6 のシナリオ（Issue #45）まで作成済み。最初の計測（7章）はこれから。
 
 ## 1. 目的と範囲
 
@@ -60,7 +60,7 @@ DB のユーザ名・パスワードと JWT の秘密鍵は、開発用と同じ
 |---|---|---|
 | smoke | 1ユーザ・30秒 | スクリプトと環境の動作確認 |
 | load | 100ユーザ・1分で増やし5分維持。操作の間に2〜5秒待つ | **性能要件の合否判定** |
-| stress | 1秒あたりのリクエスト数を段階的に増やす | 限界を知る（合否は付けない） |
+| stress | 1秒あたりのリクエスト数を 25 → 400 まで30秒ずつ段階的に増やす（タイムライン85%、投稿の詳細10%、検索5%） | 限界を知る（合否は付けない） |
 
 load の操作の割合（SNS なので読み取りが中心）：
 
@@ -78,6 +78,18 @@ load の操作の割合（SNS なので読み取りが中心）：
 - 最悪ケースのユーザは別に集計し、平均に埋もれないようにする。
 - アクセストークンは15分で切れるので、1回の実行は12分以内にする（リフレッシュの処理は入れない）。
 - BCrypt は意図的に重いので、ログインは計測に含めない。
+
+- `load` は人数を固定する（実際の利用に近い）。`stress` は応答が遅くなっても同じ間隔で送り続ける（人数固定だと、遅くなったときに負荷も下がり、限界が見えない）。
+
+シナリオのファイル（`perf/k6/`）：
+
+| ファイル | 役割 |
+|---|---|
+| `smoke.js` / `load.js` / `stress.js` | シナリオ（負荷のかけ方と合格基準） |
+| `lib/auth.js` | 計測の前に全ユーザでログインする |
+| `lib/api.js` | API の呼び出しと、レスポンスの確認 |
+| `lib/actions.js` | 操作の割合と、1回の操作の流れ |
+| `lib/summary.js` | 結果の表と JSON の出力 |
 
 ## 5. 合格基準（load）
 
@@ -108,18 +120,42 @@ docker compose exec -T postgres-perf sh -c 'psql -U $POSTGRES_USER -d $POSTGRES_
 
 `perf/seed.sql` は全テーブルを空にしてから入れ直す。接続先の DB 名が `raisetimeline_perf` でなければ、何も変えずに中断する。
 
-### 6.2 計測と計測の間
+### 6.2 計測
+
+```bash
+docker compose --profile perf run --rm k6 run --quiet smoke.js   # 動作確認（30秒）
+docker compose --profile perf run --rm k6 run --quiet -e RAMP=10s -e HOLD=50s load.js   # ウォームアップ（結果は使わない）
+docker compose --profile perf run --rm k6 run --quiet load.js    # 合否判定（6分）
+docker compose --profile perf run --rm k6 run --quiet stress.js  # 限界の確認（約5分）
+```
+
+- 結果は表で表示され、全部の値が `perf/results/`（Git 管理外）に JSON で残る。
+- 基準を超えると判定が `NG` になり、終了コードが 0 以外（99）になる。
+- 記録に残すときは load を3回行い、p95 の中央値を使う。
+
+遅い SQL は、計測の直後（データを入れ直す前）に調べる：
+
+```bash
+docker compose exec -T postgres-perf sh -c 'psql -U $POSTGRES_USER -d $POSTGRES_DB' <<'SQL'
+SELECT calls, round(total_exec_time::numeric) AS total_ms, round(mean_exec_time::numeric, 2) AS mean_ms, query
+FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 10;
+SQL
+```
+
+### 6.3 計測と計測の間
 
 計測すると投稿・コメント・いいね・リフレッシュトークンが増え、次の計測と条件が変わる。**毎回、計測の直前に手順3をやり直して**同じ件数に戻す（`pg_stat_statements` の集計も消える）。新着件数のキャッシュ（5秒）が切れるように、10秒ほど待ってから始める。
 
 k6 の teardown では消さない。計測を途中で止めると実行されず、消し残しが出るため。
 
-### 6.3 後片付け
+### 6.4 後片付け
 
 | 対象 | 方法 |
 |---|---|
 | アプリ | `bootRunPerf` のターミナルで Ctrl+C |
 | 計測用 DB（コンテナとデータ） | `docker compose --profile perf rm -sfv postgres-perf` |
+| k6 のコンテナ | `run --rm` で実行するので自動で消える |
+| 実行結果 | 不要になったら `perf/results/` の中を手で消す |
 
 > **`docker compose down -v` は使わない。** 開発用 DB のデータ（`postgres-data` ボリューム）まで消えてしまう。
 
