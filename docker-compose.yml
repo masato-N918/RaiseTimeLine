@@ -41,5 +41,17 @@ services:
       timeout: 3s
       retries: 10
 
+  # 負荷をかけるツール（docs/10_performance_test.md 6章）。docker compose --profile perf run --rm k6 run load.js
+  k6:
+    image: grafana/k6:2.4.0
+    profiles: ["perf"]
+    working_dir: /perf/k6
+    volumes:
+      - ./perf/k6:/perf/k6:ro
+      - ./perf/results:/perf/results
+    extra_hosts:
+      # ホストで動く Spring Boot につなぐ（Docker Desktop 以外でも使えるように）
+      - "host.docker.internal:host-gateway"
+
 volumes:
   postgres-data:
