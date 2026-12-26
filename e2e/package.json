@@ -6,6 +6,7 @@
   "scripts": {
     "test": "playwright test --project=chromium",
     "test:smoke": "playwright test --project=firefox --project=webkit --project=mobile-chrome --project=mobile-safari",
+    "perf": "playwright test --config=playwright.perf.config.ts",
     "report": "playwright show-report",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
@@ -24,6 +25,7 @@
     "eslint-config-prettier": "^10.2.0",
     "prettier": "^3.10.3",
     "typescript": "~6.0",
-    "typescript-eslint": "^8.77.0"
+    "typescript-eslint": "^8.77.0",
+    "web-vitals": "^6.2.3"
   }
 }
