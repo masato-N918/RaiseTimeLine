@@ -86,7 +86,7 @@ X（旧Twitter）のようなテキスト主体のSNS。複数ユーザでの利
 | `docs/01_requirements.md` | 要件定義書（目的・スコープ・非機能要件 NFR-xx） |
 | `docs/02_features/00_feature_list.md` | 機能一覧とトレーサビリティ表 |
 | `docs/02_features/Fxx_*.md` | 機能定義書（業務ルール・API・受け入れ条件） |
-| `docs/03_screens.md` 〜 `docs/10_performance_test.md` | 画面・DB・API・技術スタック・インフラ・開発計画・ログ設計・性能テスト設計 |
+| `docs/03_screens.md` 〜 `docs/11_e2e_test.md` | 画面・DB・API・技術スタック・インフラ・開発計画・ログ設計・性能テスト設計・E2E テスト設計 |
 
 - 機能を追加するときは `docs/02_features/_template.md` を複製し、機能一覧に追記する。
 - 実装に入る前に、対象機能の機能定義書を読み、受け入れ条件（10章）を満たすように作る。

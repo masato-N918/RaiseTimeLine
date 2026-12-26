@@ -53,5 +53,54 @@ services:
       # ホストで動く Spring Boot につなぐ（Docker Desktop 以外でも使えるように）
       - "host.docker.internal:host-gateway"
 
+  # E2E テスト用の DB（docs/11_e2e_test.md）。--profile e2e を付けたときだけ起動する。
+  # 名前付きボリュームを使わないので、コンテナを消すとデータも一緒に消せる
+  postgres-e2e:
+    image: postgres:18
+    profiles: ["e2e"]
+    environment:
+      POSTGRES_DB: raisetimeline_e2e
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER を .env に設定してください}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD を .env に設定してください}
+    ports:
+      - "5434:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # E2E テスト用の S3 互換ストレージ。AWS にはつながない。キーはこのコンテナだけで使うダミーの値。
+  # アプリはキーで読み書きし、ブラウザは <img> で直接読む（匿名は読み取りだけ許可）
+  storage-e2e:
+    image: chrislusf/seaweedfs:4.58
+    profiles: ["e2e"]
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        cat > /tmp/s3.json <<EOF
+        {"identities": [
+          {"name": "app", "credentials": [{"accessKey": "e2e-dummy", "secretKey": "e2e-dummy-secret"}],
+           "actions": ["Admin", "Read", "Write", "List", "Tagging"]},
+          {"name": "anonymous", "actions": ["Read"]}
+        ]}
+        EOF
+        # バケットを作り終えたら印のファイルを置く（healthcheck はこれを見る）
+        (
+          until echo "s3.bucket.list" | weed shell -master=localhost:9333 2>/dev/null | grep -q raisetimeline-e2e; do
+            echo "s3.bucket.create -name raisetimeline-e2e" | weed shell -master=localhost:9333 >/dev/null 2>&1
+            sleep 1
+          done
+          touch /tmp/bucket-ready
+        ) &
+        exec weed server -dir=/data -s3 -s3.port=8333 -s3.config=/tmp/s3.json
+    ports:
+      - "8333:8333"
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/bucket-ready && wget -q -O /dev/null http://127.0.0.1:8333/healthz"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
 volumes:
   postgres-data:

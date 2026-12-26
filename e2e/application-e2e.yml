@@ -1,0 +1,30 @@
+# E2E テスト用の設定（docs/11_e2e_test.md）。
+# 本番の jar に入れないよう src/main/resources には置かず、./gradlew bootRunE2e が additional-location で読み込む。
+# DB のユーザ名・パスワードと JWT の秘密鍵は、local と同じリポジトリ直下の .env の値を使う（NFR-08）
+server:
+  port: 8081
+
+spring:
+  config:
+    import: 'optional:file:../.env[.properties]'
+  datasource:
+    # 開発用 DB（5432）とは別の、E2E 専用の PostgreSQL
+    url: jdbc:postgresql://localhost:5434/raisetimeline_e2e
+    username: ${POSTGRES_USER}
+    password: ${POSTGRES_PASSWORD}
+
+app:
+  refresh-token:
+    # http で動かすので Secure を付けない（WebKit は localhost でも送らない）
+    cookie-secure: false
+  cors:
+    allowed-origins:
+      - http://localhost:4173
+  storage:
+    # docker compose の storage-e2e（SeaweedFS）。AWS には一切つながない。キーはコンテナ専用のダミー
+    endpoint: http://localhost:8333
+    bucket: raisetimeline-e2e
+    access-key: e2e-dummy
+    secret-key: e2e-dummy-secret
+    path-style: true
+    public-base-url: http://localhost:8333/raisetimeline-e2e
