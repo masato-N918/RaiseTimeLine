@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { fakeApi, json } from '../../test/fakeApi'
@@ -52,9 +52,12 @@ describe('S04 コメント（F08）', () => {
     expect(submit).toBeDisabled()
 
     await user.type(textarea, '試してみます')
-    await user.click(submit)
+    // 「送信中…」に変わる前に 2 回目のクリックが届いても、1 件だけ送る
+    fireEvent.click(submit)
+    fireEvent.click(submit)
 
     const items = await commentItems()
+    expect(api.count('POST /posts/1/comments')).toBe(1)
     expect(items).toHaveLength(1)
     expect(items[0]).toHaveTextContent('試してみます')
     expect(screen.getByLabelText('コメント 1件')).toBeInTheDocument()

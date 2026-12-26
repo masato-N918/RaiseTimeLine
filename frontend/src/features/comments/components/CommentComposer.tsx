@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../../../api/client'
 import { Avatar } from '../../../components/Avatar'
 import { useAuth } from '../../auth/authContext'
@@ -11,14 +11,22 @@ export function CommentComposer({ postId }: { postId: number }) {
   const { user } = useAuth()
   const [content, setContent] = useState('')
   const createComment = useCreateComment(postId)
+  // 送信中の印。isPending が変わる前の連打を止める（PostComposer と同じ）
+  const submitting = useRef(false)
   const { remaining, tooLong, empty } = checkContent(content)
   // 本文が空・超過・送信中は押せない（二重送信を防ぐ）
   const disabled = empty || tooLong || createComment.isPending
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
-    if (disabled) return
-    createComment.mutate(content, { onSuccess: () => setContent('') })
+    if (disabled || submitting.current) return
+    submitting.current = true
+    createComment.mutate(content, {
+      onSuccess: () => setContent(''),
+      onSettled: () => {
+        submitting.current = false
+      },
+    })
   }
 
   const error = createComment.error
