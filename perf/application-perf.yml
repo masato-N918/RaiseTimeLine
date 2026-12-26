@@ -11,6 +11,13 @@ spring:
     password: ${POSTGRES_PASSWORD}
 
 app:
+  refresh-token:
+    # http で動かすので Secure を付けない（ブラウザ性能テスト。docs/11_e2e_test.md 6章）
+    cookie-secure: false
+  cors:
+    # ブラウザ性能テストで配信するフロント
+    allowed-origins:
+      - http://localhost:4174
   storage:
     # AWS には一切つながない。ダミーのキーと、誰も待ち受けていない接続先にして、誤って画像を送ってもすぐ失敗させる
     endpoint: http://localhost:1
