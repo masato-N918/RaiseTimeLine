@@ -5,7 +5,7 @@ import { loginAll, WORST_CASE_USER } from './lib/auth.js'
 import { RECORD_ONLY, TREND_STATS, writeSummary } from './lib/summary.js'
 
 /** 1秒あたりのリクエスト数。-e RATES=50,100 のように変えられる。 */
-const RATES = (__ENV.RATES || '25,50,100,150,200,300,400').split(',').map(Number)
+const RATES = (__ENV.RATES || '100,200,400,600,800').split(',').map(Number)
 const STEP_SECONDS = 30
 /** 前の段の処理待ちが次の段に混ざらないように空ける時間。 */
 const GAP_SECONDS = 10
