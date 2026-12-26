@@ -18,5 +18,28 @@ services:
       timeout: 3s
       retries: 10
 
+  # パフォーマンステスト用の DB（docs/10_performance_test.md）。--profile perf を付けたときだけ起動する。
+  # 名前付きボリュームを使わないので、コンテナを消すとデータも一緒に消せる（消し方は設計書の6章）
+  postgres-perf:
+    image: postgres:18
+    profiles: ["perf"]
+    environment:
+      POSTGRES_DB: raisetimeline_perf
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER を .env に設定してください}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD を .env に設定してください}
+    # 遅い SQL を調べる拡張を読み込む。shared_buffers はメモリの 1/4
+    command: postgres -c shared_preload_libraries=pg_stat_statements -c shared_buffers=256MB
+    # 予定の RDS（db.t4g.micro：2 vCPU・1GB）に近づける
+    cpus: 2
+    mem_limit: 1g
+    shm_size: 256m
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
 volumes:
   postgres-data:

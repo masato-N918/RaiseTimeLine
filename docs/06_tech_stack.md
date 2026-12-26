@@ -46,6 +46,7 @@ flowchart LR
 | テスト | Spring Boot Test / MockMvc | Boot 管理 | API のテスト | — |
 | テスト | Testcontainers（PostgreSQL） | Boot 管理 | 本物の PostgreSQL を Docker で起動して Repository をテスト | — |
 | カバレッジ | JaCoCo（Gradle の jacoco プラグイン） | 0.8.16（`gradle/libs.versions.toml` で固定） | テストが通った行・分岐の計測（`./gradlew test` でレポートを出す） | Maven Central |
+| 性能テスト | k6 | 2.4.0（Docker イメージのタグで固定。シナリオは作成予定） | API の負荷テスト（[性能テスト設計](10_performance_test.md)） | [Docker Hub](https://hub.docker.com/r/grafana/k6/tags) |
 | 整形 | Spotless（google-java-format） | 最新安定版 | コード整形（NFR-32） | Gradle Plugin Portal |
 
 ### パッケージ構成（案）

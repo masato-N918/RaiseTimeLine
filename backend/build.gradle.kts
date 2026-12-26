@@ -1,3 +1,5 @@
+import org.springframework.boot.gradle.tasks.run.BootRun
+
 plugins {
     java
     alias(libs.plugins.spring.boot)
@@ -80,6 +82,23 @@ spotless {
         trimTrailingWhitespace()
         endWithNewline()
     }
+}
+
+// パフォーマンステスト用の起動（docs/10_performance_test.md）。計測用 DB につなぎ、AWS にはつながない
+tasks.register<BootRun>("bootRunPerf") {
+    description = "パフォーマンステスト用の設定（perf/application-perf.yml）でアプリを起動する"
+    group = "application"
+    mainClass = "com.example.raisetimeline.RaiseTimelineApplication"
+    classpath = sourceSets.main.get().runtimeClasspath
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    // bootRun の既定は起動の速さを優先して JIT の最適化を抑える。本番と同じ最適化で測るため無効にする
+    optimizedLaunch = false
+    // 予定の EC2（t3.small：メモリ 2GB）を想定してヒープを固定する
+    jvmArgs("-Xms1g", "-Xmx1g")
+    args(
+        "--spring.profiles.active=perf",
+        "--spring.config.additional-location=file:../perf/",
+    )
 }
 
 // API 仕様書（docs/05_api.md 4章）。OpenApiDocumentTest が実装から生成し、コミット済みのものと比べる

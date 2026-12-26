@@ -180,6 +180,7 @@ flowchart LR
 |---|---|---|---|
 | postgres | `postgres:18` | 5432 | データはボリュームに保存 |
 | backend（未作成） | ローカルでビルド | 8080 | `SPRING_PROFILES_ACTIVE=local`。今は IDE か `./gradlew bootRun` で起動する |
+| postgres-perf | `postgres:18` | 5433 | 性能テスト用（[性能テスト設計](10_performance_test.md)）。`--profile perf` を付けたときだけ起動する |
 
 ---
 
