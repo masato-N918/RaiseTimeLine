@@ -37,3 +37,8 @@ crash.*.log
 
 # パフォーマンステストの実行結果（要約は docs/10_performance_test.md に残す）
 perf/results/
+
+# E2E・ブラウザ性能テストの実行結果（要約は docs/11_e2e_test.md に残す）
+e2e/test-results/
+e2e/playwright-report/
+e2e/results/

@@ -101,6 +101,19 @@ tasks.register<BootRun>("bootRunPerf") {
     )
 }
 
+// E2E テスト用の起動（docs/11_e2e_test.md）。E2E 用の DB と S3 互換ストレージにつなぎ、AWS にはつながない
+tasks.register<BootRun>("bootRunE2e") {
+    description = "E2E テスト用の設定（e2e/application-e2e.yml）でアプリを起動する"
+    group = "application"
+    mainClass = "com.example.raisetimeline.RaiseTimelineApplication"
+    classpath = sourceSets.main.get().runtimeClasspath
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    args(
+        "--spring.profiles.active=e2e",
+        "--spring.config.additional-location=file:../e2e/",
+    )
+}
+
 // API 仕様書（docs/05_api.md 4章）。OpenApiDocumentTest が実装から生成し、コミット済みのものと比べる
 val openApiFile = layout.projectDirectory.file("../docs/api/openapi.yaml").asFile
 

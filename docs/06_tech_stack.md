@@ -82,7 +82,7 @@ backend/src/main/java/com/example/raisetimeline/
 | 日時 | date-fns | 最新安定版 | 相対時刻（「3分前」）の表示 | npm |
 | テスト | Vitest + React Testing Library | 最新安定版 | コンポーネントのテスト | npm |
 | カバレッジ | @vitest/coverage-v8 | Vitest と同じ版 | テストが通った行・分岐の計測（`npm run test:coverage`） | npm |
-| テスト（E2E・任意） | Playwright | 最新安定版 | ブラウザでの通しテスト | npm |
+| テスト（E2E） | Playwright | **1.66.x** | ブラウザでの通しテスト（`e2e/`。選定理由は [E2E テスト設計](11_e2e_test.md) 2章） | `npm view @playwright/test version` |
 | 静的解析・整形 | ESLint（flat config） + Prettier | 最新安定版 | NFR-32。Vite のテンプレートの既定は oxlint になったが、本プロジェクトは ESLint を使う | npm |
 
 ### ディレクトリ構成（案）
@@ -105,7 +105,7 @@ frontend/src/
 | 画像（本番） | Amazon S3 | — | 確定。バケットは非公開 |
 | 画像配信（本番） | Amazon CloudFront | — | OAC で S3 を非公開のまま配信 |
 | 画像（ローカル） | Amazon S3（開発用バケット） | — | 非公開のまま、API が返す署名付き URL（12 時間有効）で表示する。認証は AWS CLI の設定（`~/.aws`）。※ 当初は S3 互換ストレージ（SeaweedFS）を Docker で動かしていたが、Issue #23 で本物の S3 に一本化した（MinIO はイメージ配布終了、LocalStack は認証トークン必須で不採用） |
-| 画像（テスト） | メモリ上のストレージ／SeaweedFS | **`chrislusf/seaweedfs:4.58`**（Apache-2.0） | API テストはメモリ上の `InMemoryImageStorage`。`S3ImageStorage` だけ Testcontainers の SeaweedFS に対して確かめる。テストは AWS にはつながない |
+| 画像（テスト） | メモリ上のストレージ／SeaweedFS | **`chrislusf/seaweedfs:4.58`**（Apache-2.0） | API テストはメモリ上の `InMemoryImageStorage`。`S3ImageStorage` は Testcontainers の SeaweedFS に対して確かめる。E2E テストは Docker Compose の SeaweedFS（`storage-e2e`）を使う。テストは AWS にはつながない |
 
 ## 5. インフラ・開発ツール
 
