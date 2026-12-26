@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fakeApi, json } from '../../test/fakeApi'
@@ -44,6 +44,28 @@ describe('S03 投稿フォーム（F03）', () => {
     // multipart（FormData）で送る
     const body = api.calls.find((c) => c.key === 'POST /posts')!.init.body as FormData
     expect(body.get('content')).toBe('こんにちは')
+  })
+
+  it('続けて押しても 1 件だけ送り、失敗したら送り直せる', async () => {
+    const api = fakeApi({
+      ...refresh,
+      [TIMELINE]: () => page([]),
+      'POST /posts': [() => json(500, {}), () => json(201, mine(2, { content: 'こんにちは' }))],
+    })
+    const user = userEvent.setup()
+    renderApp()
+
+    await user.type(await screen.findByRole('textbox', { name: '投稿の本文' }), 'こんにちは')
+    // 「投稿中…」に変わる前に 2 回目のクリックが届いた場合
+    const button = screen.getByRole('button', { name: '投稿' })
+    fireEvent.click(button)
+    fireEvent.click(button)
+    await screen.findByRole('alert')
+    expect(api.count('POST /posts')).toBe(1)
+
+    await user.click(screen.getByRole('button', { name: '投稿' }))
+    expect(await screen.findByRole('article')).toHaveTextContent('こんにちは')
+    expect(api.count('POST /posts')).toBe(2)
   })
 
   it('残り文字数を表示し、281文字では投稿ボタンを押せない', async () => {

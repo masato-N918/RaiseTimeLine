@@ -17,6 +17,8 @@ export function PostComposer() {
   const [images, setImages] = useState<SelectedImage[]>([])
   const [imageError, setImageError] = useState<string>()
   const createPost = useCreatePost()
+  // 送信中の印。isPending は次の描画まで変わらず、その間の連打を止められないので、すぐ変わる ref でも持つ
+  const submitting = useRef(false)
   const { remaining, tooLong, empty } = checkContent(content)
   // 本文も画像もない・本文が超過・送信中は押せない（二重投稿を防ぐ）
   const disabled = (empty && images.length === 0) || tooLong || createPost.isPending
@@ -49,7 +51,8 @@ export function PostComposer() {
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
-    if (disabled) return
+    if (disabled || submitting.current) return
+    submitting.current = true
     createPost.mutate(
       { content, images: images.map((i) => i.file) },
       {
@@ -57,6 +60,9 @@ export function PostComposer() {
           images.forEach((i) => URL.revokeObjectURL(i.previewUrl))
           setContent('')
           setImages([])
+        },
+        onSettled: () => {
+          submitting.current = false
         },
       },
     )
