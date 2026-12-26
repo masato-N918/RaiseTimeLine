@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router'
 import { AppLayout } from './components/AppLayout'
+import { ScrollToTop } from './components/ScrollToTop'
 import { GuestOnly, RequireAuth } from './features/auth/guards'
 import { FollowListPage } from './pages/FollowListPage'
 import { HomePage } from './pages/HomePage'
@@ -15,30 +16,33 @@ import { SignupPage } from './pages/SignupPage'
 /** 画面のルーティング（docs/03_screens.md 1章）。 */
 export function App() {
   return (
-    <Routes>
-      <Route element={<GuestOnly />}>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/signup" element={<SignupPage />} />
-      </Route>
-      <Route element={<RequireAuth />}>
-        <Route element={<AppLayout />}>
-          <Route index element={<HomePage />} />
-          <Route path="/posts/:postId" element={<PostDetailPage />} />
-          <Route path="/posts/:postId/likes" element={<LikersPage />} />
-          <Route path="/users/:username" element={<ProfilePage />} />
-          <Route
-            path="/users/:username/following"
-            element={<FollowListPage key="following" kind="following" />}
-          />
-          <Route
-            path="/users/:username/followers"
-            element={<FollowListPage key="followers" kind="followers" />}
-          />
-          <Route path="/search" element={<SearchPage />} />
-          <Route path="/settings/profile" element={<ProfileEditPage />} />
+    <>
+      <ScrollToTop />
+      <Routes>
+        <Route element={<GuestOnly />}>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/signup" element={<SignupPage />} />
         </Route>
-      </Route>
-      <Route path="*" element={<NotFoundPage />} />
-    </Routes>
+        <Route element={<RequireAuth />}>
+          <Route element={<AppLayout />}>
+            <Route index element={<HomePage />} />
+            <Route path="/posts/:postId" element={<PostDetailPage />} />
+            <Route path="/posts/:postId/likes" element={<LikersPage />} />
+            <Route path="/users/:username" element={<ProfilePage />} />
+            <Route
+              path="/users/:username/following"
+              element={<FollowListPage key="following" kind="following" />}
+            />
+            <Route
+              path="/users/:username/followers"
+              element={<FollowListPage key="followers" kind="followers" />}
+            />
+            <Route path="/search" element={<SearchPage />} />
+            <Route path="/settings/profile" element={<ProfileEditPage />} />
+          </Route>
+        </Route>
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </>
   )
 }
