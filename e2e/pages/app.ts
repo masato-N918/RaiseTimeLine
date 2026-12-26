@@ -61,6 +61,12 @@ export class App {
     return this.page.getByRole('article').filter({ hasText: content })
   }
 
+  /** 自分の投稿の「…」メニューから操作を選ぶ。 */
+  async chooseMenu(post: Locator, item: '編集' | '削除') {
+    await post.getByRole('button', { name: '投稿のメニュー' }).click()
+    await post.getByRole('menuitem', { name: item }).click()
+  }
+
   async expectCounts(post: Locator, counts: { likes: number; comments: number }) {
     await expect(post.getByRole('link', { name: `いいね ${counts.likes}件` })).toBeVisible()
     await expect(post.getByRole('link', { name: `コメント ${counts.comments}件` })).toBeVisible()
@@ -84,4 +90,26 @@ export class App {
   get profile(): Locator {
     return this.page.getByRole('region', { name: 'プロフィール' })
   }
+
+  /** フォローボタン（まだフォローしていないとき）。 */
+  followButton(user: Account, label: 'フォロー' | 'フォローバック' = 'フォロー'): Locator {
+    return this.page.getByRole('button', { name: `${user.displayName}さんを${label}`, exact: true })
+  }
+
+  /** フォロー中のボタン（押すと解除）。 */
+  unfollowButton(user: Account): Locator {
+    return this.page.getByRole('button', { name: `${user.displayName}さんのフォローを解除` })
+  }
+
+  /** ユーザ一覧（フォロワー・検索結果など）の 1 行。 */
+  userRow(list: string, user: Account): Locator {
+    return this.page
+      .getByRole('list', { name: list })
+      .getByRole('listitem')
+      .filter({ hasText: `@${user.username}` })
+  }
 }
+
+/** 画像が実際に読み込めたときの元の幅。読み込めていなければ 0。 */
+export const naturalWidth = (image: Locator) =>
+  image.evaluate((el) => (el as HTMLImageElement).naturalWidth)
