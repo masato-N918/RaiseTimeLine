@@ -1,0 +1,22 @@
+# パフォーマンステスト用の設定（docs/10_performance_test.md）。
+# 本番の jar に入れないよう src/main/resources には置かず、./gradlew bootRunPerf が additional-location で読み込む。
+# DB のユーザ名・パスワードと JWT の秘密鍵は、local と同じリポジトリ直下の .env の値を使う（NFR-08）
+spring:
+  config:
+    import: "optional:file:../.env[.properties]"
+  datasource:
+    # 開発用 DB（5432）とは別の、計測用の PostgreSQL
+    url: jdbc:postgresql://localhost:5433/raisetimeline_perf
+    username: ${POSTGRES_USER}
+    password: ${POSTGRES_PASSWORD}
+
+app:
+  storage:
+    # AWS には一切つながない。ダミーのキーと、誰も待ち受けていない接続先にして、誤って画像を送ってもすぐ失敗させる
+    endpoint: http://localhost:1
+    bucket: perf-dummy
+    access-key: dummy
+    secret-key: dummy
+    path-style: true
+    # 画像の URL は本番（CloudFront）と同じく文字列をつなぐだけにする（署名付き URL の計算を計測に含めない）
+    public-base-url: http://localhost/perf-images

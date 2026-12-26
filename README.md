@@ -56,6 +56,7 @@ cd backend
 - 保存された画像：`aws s3 ls s3://$S3_BUCKET --recursive`
 - 開発用バケットの削除（中の画像ごと消える）：`aws s3 rb s3://$S3_BUCKET --force`
 - 整形：`./gradlew spotlessApply`（チェックだけなら `spotlessCheck`）
+- 性能テスト：手順と後片付けは [性能テスト設計](docs/10_performance_test.md) の6章
 
 ### フロントエンド
 
@@ -84,6 +85,7 @@ npm run dev   # http://localhost:5173 を開く。/api は Vite が localhost:80
 | 7 | [インフラ構成](docs/07_infrastructure.md) | AWS構成図・ローカル構成図 |
 | 8 | [開発計画](docs/08_dev_plan.md) | マイルストーン・テスト方針 |
 | 9 | [ログ設計](docs/09_logging.md) | ログの形式・出すもの／出さないもの |
+| 10 | [性能テスト設計](docs/10_performance_test.md) | 性能テストの環境・データ・シナリオ・合格基準・手順 |
 
 ### 読む順番・更新の流れ
 
