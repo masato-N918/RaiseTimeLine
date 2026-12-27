@@ -47,7 +47,7 @@ public class S3Config {
     return properties.hasStaticCredentials()
         ? StaticCredentialsProvider.create(
             AwsBasicCredentials.create(properties.accessKey(), properties.secretKey()))
-        // ローカルは AWS CLI の設定（~/.aws）、本番は EC2 の IAM ロール。キーをアプリの設定に書かない
+        // ローカルは AWS CLI の設定（~/.aws）、本番は ECS のタスクロール。キーをアプリの設定に書かない
         : DefaultCredentialsProvider.builder().build();
   }
 }

@@ -7,7 +7,7 @@
 | 項目 | 内容 |
 |---|---|
 | 方式 | REST / JSON（画像を送るAPIだけ `multipart/form-data`） |
-| ベースURL | `/api/v1`（本番は `https://<ドメイン>/api/v1`。ALB が `/api/*` を EC2 へ振り分ける） |
+| ベースURL | `/api/v1`（本番は `https://<ドメイン>/api/v1`。CloudFront が `/api/*` を ALB 経由でアプリへ渡す） |
 | 文字コード | UTF-8 |
 | 日時 | ISO 8601 の UTC（例：`2026-12-05T03:00:00Z`）。画面で JST に変換 |
 | JSON のキー | キャメルケース（`likeCount`） |

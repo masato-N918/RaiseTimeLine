@@ -1,0 +1,4 @@
+# 既定値を変えたいときだけ、terraform.tfvars にコピーして値を設定する（terraform.tfvars は Git 管理外）
+
+# 短期間だけ動かして削除する場合は、RDS の削除保護を外しておく
+# db_deletion_protection = false
