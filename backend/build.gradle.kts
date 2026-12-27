@@ -1,3 +1,5 @@
+import com.github.spotbugs.snom.Confidence
+import com.github.spotbugs.snom.Effort
 import org.springframework.boot.gradle.tasks.run.BootRun
 
 plugins {
@@ -5,6 +7,7 @@ plugins {
     alias(libs.plugins.spring.boot)
     alias(libs.plugins.dependency.management)
     alias(libs.plugins.spotless)
+    alias(libs.plugins.spotbugs)
     jacoco
 }
 
@@ -82,6 +85,24 @@ spotless {
         trimTrailingWhitespace()
         endWithNewline()
     }
+}
+
+// バグの検出（docs/12_ci.md）。レポートは build/reports/spotbugs/main.html
+spotbugs {
+    toolVersion = libs.versions.spotbugs.asProvider().get()
+    effort = Effort.MAX
+    reportLevel = Confidence.MEDIUM
+    excludeFilter = layout.projectDirectory.file("config/spotbugs/exclude.xml")
+}
+
+tasks.spotbugsMain {
+    reports.create("html") { required = true }
+    reports.create("xml") { required = true }
+}
+
+// テストコードは対象にしない（テスト特有の書き方への指摘が多く、本番の不具合にはつながらないため）
+tasks.spotbugsTest {
+    enabled = false
 }
 
 // パフォーマンステスト用の起動（docs/10_performance_test.md）。計測用 DB につなぎ、AWS にはつながない

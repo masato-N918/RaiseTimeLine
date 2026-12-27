@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SpotBugs で除外する指摘（docs/12_ci.md）。誤検知だけを、理由を書いて載せる。 -->
+<FindBugsFilter>
+  <!--
+    可変オブジェクトをコピーせずに受け取る・返すことへの指摘。
+    Spring の DI で受け取る Bean、JPA の関連、record の DTO では、同じ参照を渡すのが正しい使い方なので除外する。
+  -->
+  <Match>
+    <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+  </Match>
+</FindBugsFilter>

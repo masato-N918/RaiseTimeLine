@@ -1,0 +1,239 @@
+# PR と main のチェック（docs/12_ci.md）。性能テスト（k6・ブラウザ性能）は含めない
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # PR に続けて push したら、古い実行は止める（main は1件ずつ結果を残す）
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  backend-static:
+    name: バック：静的解析
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: corretto
+          java-version-file: backend/.java-version
+          cache: gradle
+      - name: 整形（Spotless）とバグ検出（SpotBugs）
+        run: ./gradlew spotlessCheck spotbugsMain --continue
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: backend-spotbugs
+          path: backend/build/reports/spotbugs/
+          retention-days: 7
+
+  backend-test:
+    name: バック：単体・結合テスト
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: corretto
+          java-version-file: backend/.java-version
+          cache: gradle
+      # PostgreSQL と S3 互換ストレージは Testcontainers が起動する。AWS にはつながない
+      - name: テストと jar の作成
+        run: ./gradlew test bootJar
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: backend-test-report
+          path: |
+            backend/build/reports/tests/
+            backend/build/reports/jacoco/
+          retention-days: 7
+
+  frontend-static:
+    name: フロント：静的解析・ビルド
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: ESLint
+        run: npm run lint
+      - name: 整形（Prettier）
+        if: ${{ !cancelled() }}
+        run: npm run format:check
+      - name: 型チェックとビルド
+        if: ${{ !cancelled() }}
+        run: npm run build
+
+  frontend-test:
+    name: フロント：単体・結合テスト
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Vitest（カバレッジつき）
+        run: npm run test:coverage
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: frontend-coverage
+          path: frontend/coverage/
+          retention-days: 7
+
+  e2e-static:
+    name: E2E コード：静的解析
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: e2e
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - run: npm ci
+      - name: ESLint
+        run: npm run lint
+      - name: 整形（Prettier）
+        if: ${{ !cancelled() }}
+        run: npm run format:check
+      - name: 型チェック
+        if: ${{ !cancelled() }}
+        run: npm run typecheck
+
+  e2e:
+    name: E2E（${{ matrix.browser }}）
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      # 1つのブラウザが失敗しても、ほかの結果を見られるようにする
+      fail-fast: false
+      matrix:
+        include:
+          # chromium は全シナリオ、ほかは @smoke の主要シナリオ（docs/11_e2e_test.md 4章）
+          - browser: chromium
+            projects: --project=chromium --project=mobile-chrome
+          - browser: firefox
+            projects: --project=firefox
+          - browser: webkit
+            projects: --project=webkit --project=mobile-safari
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: corretto
+          java-version-file: backend/.java-version
+          cache: gradle
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            e2e/package-lock.json
+      # この実行の中だけで使う値を毎回作る。GitHub Secrets も AWS も使わない
+      - name: .env を作る
+        run: |
+          {
+            echo "POSTGRES_USER=raisetimeline"
+            echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
+            echo "JWT_SECRET=$(openssl rand -hex 32)"
+          } > .env
+      - name: DB と画像ストレージを起動する
+        run: docker compose --profile e2e up -d --wait postgres-e2e storage-e2e
+      - name: バックエンドを起動する（準備ができるのを下で待つ）
+        working-directory: backend
+        run: |
+          nohup ./gradlew bootRunE2e --console=plain > "$RUNNER_TEMP/backend.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/backend.pid"
+      - run: npm ci
+        working-directory: frontend
+      - run: npm ci
+        working-directory: e2e
+      - name: ブラウザを入れる
+        working-directory: e2e
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: バックエンドの準備を待つ
+        run: |
+          for _ in $(seq 120); do
+            if curl -fsS -o /dev/null --max-time 2 http://localhost:8081/actuator/health 2>/dev/null; then
+              exit 0
+            fi
+            if ! kill -0 "$(cat "$RUNNER_TEMP/backend.pid")" 2>/dev/null; then
+              echo "::error::バックエンドが起動の途中で終了しました"
+              tail -n 100 "$RUNNER_TEMP/backend.log"
+              exit 1
+            fi
+            sleep 2
+          done
+          echo "::error::バックエンドが時間内に起動しませんでした"
+          tail -n 100 "$RUNNER_TEMP/backend.log"
+          exit 1
+      # フロントのビルドと配信は playwright.config.ts の webServer が行う
+      - name: Playwright
+        working-directory: e2e
+        run: npx playwright test ${{ matrix.projects }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ failure() }}
+        with:
+          name: e2e-${{ matrix.browser }}
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/
+            ${{ runner.temp }}/backend.log
+          retention-days: 7
+
+  # main のルールセットで必須にするのはこれだけ。ジョブを増やしたら needs に足す
+  ci-result:
+    name: ci-result
+    if: ${{ always() }}
+    needs: [backend-static, backend-test, frontend-static, frontend-test, e2e-static, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: すべてのジョブが成功したか確かめる
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e 'all(.[]; .result == "success")' <<< "$NEEDS" > /dev/null

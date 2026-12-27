@@ -7,6 +7,8 @@ spotless = "8.12.0"
 aws-sdk = "2.61.2"
 metadata-extractor = "2.22.0"
 jacoco = "0.8.16"
+spotbugs = "4.10.5"
+spotbugs-plugin = "6.5.15"
 
 [libraries]
 springdoc-webmvc-ui = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springdoc" }
@@ -17,3 +19,4 @@ metadata-extractor = { module = "com.drewnoakes:metadata-extractor", version.ref
 spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
 dependency-management = { id = "io.spring.dependency-management", version.ref = "dependency-management" }
 spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
+spotbugs = { id = "com.github.spotbugs", version.ref = "spotbugs-plugin" }

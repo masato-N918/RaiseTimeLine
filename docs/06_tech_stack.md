@@ -48,6 +48,7 @@ flowchart LR
 | カバレッジ | JaCoCo（Gradle の jacoco プラグイン） | 0.8.16（`gradle/libs.versions.toml` で固定） | テストが通った行・分岐の計測（`./gradlew test` でレポートを出す） | Maven Central |
 | 性能テスト | k6 | 2.4.0（Docker イメージのタグで固定） | API の負荷テスト（[性能テスト設計](10_performance_test.md)） | [Docker Hub](https://hub.docker.com/r/grafana/k6/tags) |
 | 整形 | Spotless（google-java-format） | 最新安定版 | コード整形（NFR-32） | Gradle Plugin Portal |
+| 静的解析 | SpotBugs | 4.10.5（`gradle/libs.versions.toml` で固定） | バグの検出（NFR-32） | [GitHub](https://github.com/spotbugs/spotbugs/releases) |
 
 ### パッケージ構成（案）
 ```
@@ -115,7 +116,7 @@ frontend/src/
 | AWS | ALB / EC2 / RDS / S3 / CloudFront / Route 53 / ACM / IAM / CloudWatch / Systems Manager | — | [インフラ構成](07_infrastructure.md) 参照 |
 | EC2 の OS | Amazon Linux 2023 | — | Docker と Corretto が使える |
 | IaC（任意） | AWS CDK または Terraform | 最新安定版 | 発展課題。最初はマネジメントコンソールで手作業 |
-| CI | GitHub Actions | — | プッシュ時にビルド・テスト・Lint |
+| CI | GitHub Actions / CodeQL | — | PR ごとに静的解析・テスト・E2E を実行（[CI 設計](12_ci.md)） |
 | バージョン管理 | Git / GitHub | — | |
 | エディタ | VSCode | — | 拡張：Extension Pack for Java、Spring Boot Extension Pack、ESLint、Prettier、Markdown Preview Mermaid Support |
 
