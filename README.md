@@ -56,6 +56,7 @@ cd backend
 - 保存された画像：`aws s3 ls s3://$S3_BUCKET --recursive`
 - 開発用バケットの削除（中の画像ごと消える）：`aws s3 rb s3://$S3_BUCKET --force`
 - 整形：`./gradlew spotlessApply`（チェックだけなら `spotlessCheck`）
+- 静的解析：`./gradlew spotbugsMain`（SpotBugs。レポートは `build/reports/spotbugs/main.html`）
 - 性能テスト：手順と後片付けは [性能テスト設計](docs/10_performance_test.md) の6章
 - E2E テスト（Playwright）：手順と後片付けは [E2E テスト設計](docs/11_e2e_test.md) の5章
 
@@ -88,6 +89,7 @@ npm run dev   # http://localhost:5173 を開く。/api は Vite が localhost:80
 | 9 | [ログ設計](docs/09_logging.md) | ログの形式・出すもの／出さないもの |
 | 10 | [性能テスト設計](docs/10_performance_test.md) | 性能テストの環境・データ・シナリオ・合格基準・手順 |
 | 11 | [E2E テスト・ブラウザ性能テスト設計](docs/11_e2e_test.md) | E2E テストの環境・シナリオ・手順、画面の表示と操作の時間計測 |
+| 12 | [CI 設計](docs/12_ci.md) | PR ごとの自動チェックの内容・失敗時の調べ方・マージの条件 |
 
 ### 読む順番・更新の流れ
 

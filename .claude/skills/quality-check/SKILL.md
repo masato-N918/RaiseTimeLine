@@ -50,8 +50,7 @@ ESLint の警告は、ルールごとに件数を数え、代表的な箇所と�
 | コンパイル | `./gradlew compileJava compileTestJava` | DB がなくても実行できる |
 | 整形 | `./gradlew spotlessCheck` | Spotless が未導入なら「未導入」 |
 | テスト | `./gradlew test` | Testcontainers のテストは Docker が必要。`docker info` が失敗する場合は「Docker 未起動のため未実行」と報告する（Docker を勝手に起動しない） |
-
-Spotless 以外の静的解析（Checkstyle / SpotBugs / Error Prone など）が入っていれば実行する。
+| バグ検出 | `./gradlew spotbugsMain` | SpotBugs。除外は `backend/config/spotbugs/exclude.xml`（理由つき） |
 
 **ローカル環境・インフラ**
 
