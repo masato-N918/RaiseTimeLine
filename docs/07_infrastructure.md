@@ -2,6 +2,7 @@
 
 | 項目 | 状況 |
 |---|---|
+| 稼働状況 | 2026-12-27 に構築して動作を確認し、費用を抑えるため削除した。必要なときに 1.5 の手順で作り直す |
 | サーバ | AWS の **ECS（Fargate）**。EC2 は使わない |
 | 入口 | CloudFront（既定のドメイン `https://xxxx.cloudfront.net`。独自ドメインは使わない） |
 | DB・画像 | RDS for PostgreSQL、Amazon S3 |
@@ -121,6 +122,8 @@ infra/deploy.sh
 
 `deploy.sh` は、ビルド → ECR へ push → `terraform apply`（新しいタスクが正常になるまで待つ）→ フロントを S3 に配置 → CloudFront のキャッシュ削除、の順に行う。Flyway のマイグレーションはタスクの起動時に走る。新旧のタスクが同時に動く時間があるので、**マイグレーションは古い版のアプリでも動く形にする**（列の削除は、使わなくなった次のデプロイで行うなど）。
 
+初回は 17 分ほどかかった（RDS と CloudFront の作成を待つ時間が大半）。タスクの起動は約 50 秒。
+
 - 前の版に戻す：戻したいコミットをチェックアウトして `infra/deploy.sh` を実行する。DB のマイグレーションは戻らない。
 - 秘密情報を作り直す：`secrets_version` の既定値を1つ上げてデプロイする。DB パスワードと JWT 秘密鍵の両方が変わる。新しいタスクが動き出すまで、古いタスクは DB に新しく接続できない。
 - ログを見る：`MSYS_NO_PATHCONV=1 aws logs tail /raisetimeline/backend --since 10m --follow`
@@ -161,6 +164,18 @@ terraform -chdir=infra destroy -var db_deletion_protection=false
 ```
 
 state 用のバケットは Terraform の管理外なので、不要なら別に削除する。
+
+### 1.8 動作確認の結果（2026-12-27）
+
+| 確認したこと | 結果 |
+|---|---|
+| 公開 URL に対する E2E（全ブラウザ 51 件。登録・画像投稿・いいね・フォローなど） | すべて成功 |
+| 画面の URL を直接開く／存在しない投稿の API | 画面が出る／404 の JSON が返る |
+| 画像・フロントの S3 に直接アクセス | 403 |
+| ALB・タスクのパブリック IP に外から直接アクセス | つながらない |
+| `/actuator/health` を CloudFront から開く | バックエンドには届かない（画面の HTML が返る） |
+| DB パスワード・JWT 秘密鍵が Terraform の state とログに含まれるか | 含まれない |
+| 構築後の `terraform plan` | 変更なし |
 
 ---
 
