@@ -15,7 +15,7 @@ X（旧Twitter）のようなテキスト主体のSNSを、**学習目的**で�
 | バックエンド | Java 25 + Spring Boot 4.1（REST API） |
 | DB | PostgreSQL 18 |
 | 画像ストレージ | Amazon S3（ローカル開発も開発用バケットを使う。画像は署名付き URL で表示） |
-| インフラ（予定） | AWS：ALB / EC2 / RDS / S3 |
+| インフラ | AWS：CloudFront / ALB / ECS（Fargate）/ RDS / S3（Terraform で管理） |
 
 詳細は [技術スタック](docs/06_tech_stack.md) を参照。
 
@@ -84,7 +84,7 @@ npm run dev   # http://localhost:5173 を開く。/api は Vite が localhost:80
 | 4 | [DB設計](docs/04_database.md) | ER図・テーブル定義 |
 | 5 | [API設計](docs/05_api.md) | 共通仕様・エンドポイント一覧 |
 | 6 | [技術スタック](docs/06_tech_stack.md) | 使用技術とバージョン |
-| 7 | [インフラ構成](docs/07_infrastructure.md) | AWS構成図・ローカル構成図 |
+| 7 | [インフラ構成](docs/07_infrastructure.md) | AWS構成図・デプロイ手順・費用・削除手順・ローカル構成図 |
 | 8 | [開発計画](docs/08_dev_plan.md) | マイルストーン・テスト方針 |
 | 9 | [ログ設計](docs/09_logging.md) | ログの形式・出すもの／出さないもの |
 | 10 | [性能テスト設計](docs/10_performance_test.md) | 性能テストの環境・データ・シナリオ・合格基準・手順 |

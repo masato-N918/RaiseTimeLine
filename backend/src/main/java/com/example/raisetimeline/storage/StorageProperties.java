@@ -14,8 +14,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *   <li>指定しないとき：期限付きの署名付き URL（ローカル開発。開発用バケットを直接読む）
  * </ul>
  *
- * <p>認証は accessKey・secretKey を指定すればそのキー、指定しなければ AWS SDK の既定の方法（ローカルは AWS CLI の設定、本番は EC2 の IAM
- * ロール）を使う。endpoint・pathStyle は S3 互換ストレージ（テストの SeaweedFS）向け。
+ * <p>認証は accessKey・secretKey を指定すればそのキー、指定しなければ AWS SDK の既定の方法（ローカルは AWS CLI の設定、本番は ECS の
+ * タスクロール）を使う。endpoint・pathStyle は S3 互換ストレージ（テストの SeaweedFS）向け。
  *
  * @param endpoint S3 互換ストレージの URL。空なら Amazon S3
  * @param region リージョン

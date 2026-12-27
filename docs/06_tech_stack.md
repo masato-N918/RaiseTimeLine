@@ -12,7 +12,7 @@ flowchart LR
   subgraph Browser[ブラウザ]
     R[React 19 + TypeScript<br/>Vite でビルドした SPA]
   end
-  subgraph Server[EC2 / Docker]
+  subgraph Server[ECS Fargate]
     SB[Spring Boot 4.1<br/>Java 25]
   end
   DB[(PostgreSQL 18<br/>RDS)]
@@ -27,7 +27,7 @@ flowchart LR
 
 | 分類 | 技術 | バージョン | 用途・選定理由 | 確定方法 |
 |---|---|---|---|---|
-| 言語 | Java（Amazon Corretto） | **25（LTS）** | 2025年9月リリースの最新 LTS。EC2 では AWS 提供の Corretto を使う。ローカルに JDK 25 が無くても、Gradle の toolchain（foojay-resolver）が自動でダウンロードする | `java -version` |
+| 言語 | Java（Amazon Corretto） | **25（LTS）** | 2025年9月リリースの最新 LTS。本番のイメージは AWS 提供の `amazoncorretto:25-al2023-headless` を使う。ローカルに JDK 25 が無くても、Gradle の toolchain（foojay-resolver）が自動でダウンロードする | `java -version` |
 | フレームワーク | Spring Boot | **4.1.x**（採用：4.1.3） | Spring Framework 7 系ベース。Java 25 に対応 | [spring.io/projects/spring-boot](https://spring.io/projects/spring-boot) / Spring Initializr |
 | Web | Spring Web MVC | Boot 管理 | REST API | — |
 | 認証・認可 | Spring Security | Boot 管理（7.x） | JWT 認証フィルタ、パスワードのハッシュ化（BCrypt） | — |
@@ -112,10 +112,9 @@ frontend/src/
 
 | 分類 | 技術 | バージョン | 用途 |
 |---|---|---|---|
-| コンテナ | Docker / Docker Compose | Docker Desktop の最新安定版（Compose v2） | ローカル環境を一括起動（NFR-20）、EC2 へのデプロイ |
-| AWS | ALB / EC2 / RDS / S3 / CloudFront / Route 53 / ACM / IAM / CloudWatch / Systems Manager | — | [インフラ構成](07_infrastructure.md) 参照 |
-| EC2 の OS | Amazon Linux 2023 | — | Docker と Corretto が使える |
-| IaC（任意） | AWS CDK または Terraform | 最新安定版 | 発展課題。最初はマネジメントコンソールで手作業 |
+| コンテナ | Docker / Docker Compose | Docker Desktop の最新安定版（Compose v2） | ローカル環境を一括起動（NFR-20）、本番のイメージ作成 |
+| AWS | CloudFront / ALB / ECS（Fargate）/ ECR / RDS / S3 / IAM / CloudWatch / Systems Manager | — | [インフラ構成](07_infrastructure.md) 参照 |
+| IaC | Terraform | 1.17（AWS プロバイダ 6 系） | `infra/`。プロバイダの版は `.terraform.lock.hcl` で固定 |
 | CI | GitHub Actions / CodeQL | — | PR ごとに静的解析・テスト・E2E を実行（[CI 設計](12_ci.md)） |
 | バージョン管理 | Git / GitHub | — | |
 | エディタ | VSCode | — | 拡張：Extension Pack for Java、Spring Boot Extension Pack、ESLint、Prettier、Markdown Preview Mermaid Support |
@@ -124,10 +123,10 @@ frontend/src/
 
 | 設定 | ローカル | 本番（AWS） |
 |---|---|---|
-| Spring プロファイル | `local` | `prod` |
-| DB 接続 | `jdbc:postgresql://localhost:5432/raisetimeline` | RDS のエンドポイント（Parameter Store から取得） |
-| S3 | 開発用バケット（`.env` の `S3_BUCKET`。AWS CLI の認証情報） | Amazon S3（EC2 の IAM ロールで認証、アクセスキーは使わない） |
+| Spring プロファイル | `local` | なし（`application.yml` の既定値と環境変数） |
+| DB 接続 | `jdbc:postgresql://localhost:5432/raisetimeline` | RDS のエンドポイント（`DB_URL`）。パスワードは Parameter Store から取得 |
+| S3 | 開発用バケット（`.env` の `S3_BUCKET`。AWS CLI の認証情報） | Amazon S3（ECS のタスクロールで認証、アクセスキーは使わない） |
 | 画像URL | 署名付き URL（`IMAGE_BASE_URL` を指定しない） | CloudFront の URL（`IMAGE_BASE_URL` を指定） |
 | JWT 秘密鍵 | `.env`（Git 管理外） | Systems Manager Parameter Store（SecureString） |
-| フロントの配信 | Vite 開発サーバ（`localhost:5173`） | S3 + CloudFront（または Spring Boot から静的配信） |
+| フロントの配信 | Vite 開発サーバ（`localhost:5173`） | S3 + CloudFront |
 | Swagger UI | 有効 | 無効 |

@@ -1,6 +1,6 @@
 * text=auto
 
-# EC2（Linux）で実行するファイルは LF に固定する
+# シェルスクリプトと Linux で使うファイルは LF に固定する
 *.sh text eol=lf
 *.tftpl text eol=lf
 

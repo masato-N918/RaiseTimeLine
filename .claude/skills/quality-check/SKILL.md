@@ -1,6 +1,6 @@
 ---
 name: quality-check
-description: RaiseTimeLine（X風のテキスト主体SNS：Spring Boot + JPA + React、画像は S3、AWS は ALB / EC2 / RDS 予定）の品質チェックを行う。lint・型チェック・ビルド・テスト・依存の脆弱性チェックを実行し、要件定義書・機能定義書などの docs/ と実装の食い違い、バグ（特に認可・件数の整合性・N+1）、デファクトスタンダードやベストプラクティスからのずれを洗い出して、優先度つきで報告する。「品質チェックして」「レビューして」「lint かけて」「よくない点を指摘して」「ベストプラクティスから外れていないか見て」「ドキュメントと実装がずれていないか確認して」など、コードの品質・正しさ・規約への適合を確かめたい依頼では、対象範囲や言い方が違っても必ずこのスキルを使うこと。
+description: RaiseTimeLine（X風のテキスト主体SNS：Spring Boot + JPA + React、画像は S3、AWS は CloudFront / ALB / ECS Fargate / RDS）の品質チェックを行う。lint・型チェック・ビルド・テスト・依存の脆弱性チェックを実行し、要件定義書・機能定義書などの docs/ と実装の食い違い、バグ（特に認可・件数の整合性・N+1）、デファクトスタンダードやベストプラクティスからのずれを洗い出して、優先度つきで報告する。「品質チェックして」「レビューして」「lint かけて」「よくない点を指摘して」「ベストプラクティスから外れていないか見て」「ドキュメントと実装がずれていないか確認して」など、コードの品質・正しさ・規約への適合を確かめたい依頼では、対象範囲や言い方が違っても必ずこのスキルを使うこと。
 ---
 
 # 品質チェック（RaiseTimeLine）
@@ -57,7 +57,7 @@ ESLint の警告は、ルールごとに件数を数え、代表的な箇所と�
 | チェック | コマンド | 備考 |
 |---|---|---|
 | Docker Compose の構文 | `docker compose config -q` | `docker-compose.yml` がある場合 |
-| Terraform（導入している場合） | `terraform -chdir=<dir> fmt -check -recursive` と `terraform -chdir=<dir> validate` | 未初期化なら先に `init -backend=false`（AWS には接続しない） |
+| Terraform（`infra/`） | `terraform -chdir=<dir> fmt -check -recursive` と `terraform -chdir=<dir> validate` | 未初期化なら先に `init -backend=false`（AWS には接続しない） |
 | 改行コード | `git ls-files --eol` | `*.sh` / `*.tftpl` / `gradlew` が `i/lf` であること |
 | 秘密情報の混入 | `git ls-files` に `.env`・`*.tfstate`・`*.tfvars`（`.example` 以外）が含まれていないか。差分に AWS アカウント ID・アクセスキー（`AKIA`）・JWT 秘密鍵・パスワードの直書きが無いか | `application-local.yml` のローカル専用のダミー値は問題ない |
 

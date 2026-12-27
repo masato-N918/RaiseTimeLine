@@ -12,7 +12,7 @@ SKILL.md の手順 3（コードレビュー）で使う、観点ごとの確認
 5. フロントエンド（React / TypeScript / TanStack Query）
 6. API の設計（フロントとバックの境界）
 7. テスト・CI・開発環境
-8. インフラ・デプロイ（AWS：ALB / EC2 / RDS / S3 / CloudFront）
+8. インフラ・デプロイ（AWS：CloudFront / ALB / ECS Fargate / RDS / S3）
 
 ---
 
@@ -82,7 +82,7 @@ SKILL.md の手順 3（コードレビュー）で使う、観点ごとの確認
 - S3 のキーに元のファイル名を使っていないか（推測されにくい UUID を使う）
 - S3 と DB の片方だけ失敗したとき、参照されないオブジェクトや、画像の無い `post_images` 行が残らないか
 - バケットのパブリックアクセスブロックが有効か。画像 URL が CloudFront / 署名付きURL 経由になっているか
-- ローカル（S3 互換ストレージ）と本番（S3）の切り替えが設定だけで済むか（接続先 URL・パス形式アクセスの設定）。アクセスキーを本番で使っていないか（EC2 の IAM ロールを使う）
+- ローカル（S3 互換ストレージ）と本番（S3）の切り替えが設定だけで済むか（接続先 URL・パス形式アクセスの設定）。アクセスキーを本番で使っていないか（ECS のタスクロールを使う）
 - JPEG の EXIF（位置情報）を削除しているか
 
 ## 5. フロントエンド（React / TypeScript / TanStack Query）
@@ -134,21 +134,21 @@ SKILL.md の手順 3（コードレビュー）で使う、観点ごとの確認
 - `.editorconfig` があるか
 - `.env` がコミットされていないか、`.env.example` が最新か
 
-## 8. インフラ・デプロイ（AWS：ALB / EC2 / RDS / S3 / CloudFront）
+## 8. インフラ・デプロイ（AWS：CloudFront / ALB / ECS Fargate / RDS / S3）
 
-構築に着手してから見る。`docs/07_infrastructure.md` の設計と照らし合わせる。
+`infra/`（Terraform）を `docs/07_infrastructure.md` の設計と照らし合わせる。
 
 **ネットワークとアクセス制御**
-- セキュリティグループが「ALB → EC2 → RDS」の順にしか通れない構成か（EC2 の 8080 は sg-alb から、RDS の 5432 は sg-app からのみ）
+- セキュリティグループが「CloudFront → 内部 ALB → Fargate → RDS」の順にしか通れない構成か（Fargate の 8080 は sg-alb から、RDS の 5432 は sg-app からのみ）
 - RDS が `publicly_accessible = false` か
-- EC2 への接続が Session Manager か（SSH の 22 番を `0.0.0.0/0` に開けていないか）
+- ALB が internal のままで、CloudFront の VPC オリジンからだけ受け付けるか
 - IAM ロールが最小権限か（S3 は画像バケットだけ、`Resource = "*"` になっていないか）。アクセスキーを発行・保存していないか
-- EC2 のメタデータが IMDSv2 必須か、ディスク・RDS・S3 が暗号化されているか
+- RDS・S3 が暗号化されているか
 
 **HTTPS・配信**
-- ALB で HTTP を HTTPS にリダイレクトしているか。CloudFront 用の ACM 証明書が us-east-1 にあるか
+- CloudFront が HTTP を HTTPS にリダイレクト（API は https のみ）しているか。独自ドメインを使う場合、証明書が us-east-1 にあるか
 - CloudFront の `/api/*` がキャッシュされず、`Authorization` ヘッダが転送されているか
-- SPA のルート（`/users/hanako` など）を直接開いたときに `index.html` が返るか
+- SPA のルート（`/users/hanako` など）を直接開いたときに `index.html` が返り、API の 404 は JSON のまま返るか
 - ALB のヘルスチェックが `/actuator/health` を見ているか。Actuator の他のエンドポイントが外部に公開されていないか
 
 **秘密情報**
@@ -159,4 +159,4 @@ SKILL.md の手順 3（コードレビュー）で使う、観点ごとの確認
 - Flyway のマイグレーションが起動時に自動で走る場合、失敗したときに古いバージョンのまま動き続けられるか
 - アプリのログが CloudWatch Logs に出ているか
 - 費用の目安と、使い終わったら削除・停止する手順が書かれているか（RDS は停止しても7日で自動起動する）
-- EC2 で実行するスクリプトの改行コードが LF か。PowerShell スクリプトが UTF-8 BOM 付きか（Windows PowerShell 5.1 は BOM なしの UTF-8 を Shift_JIS として読む）
+- シェルスクリプトの改行コードが LF か。PowerShell スクリプトが UTF-8 BOM 付きか（Windows PowerShell 5.1 は BOM なしの UTF-8 を Shift_JIS として読む）

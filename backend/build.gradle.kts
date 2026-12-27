@@ -114,7 +114,7 @@ tasks.register<BootRun>("bootRunPerf") {
     javaLauncher = javaToolchains.launcherFor(java.toolchain)
     // bootRun の既定は起動の速さを優先して JIT の最適化を抑える。本番と同じ最適化で測るため無効にする
     optimizedLaunch = false
-    // 予定の EC2（t3.small：メモリ 2GB）を想定してヒープを固定する
+    // 本番の Fargate（メモリ 2GB・ヒープはその半分）に合わせてヒープを固定する
     jvmArgs("-Xms1g", "-Xmx1g")
     args(
         "--spring.profiles.active=perf",

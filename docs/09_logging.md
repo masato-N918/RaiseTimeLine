@@ -16,7 +16,7 @@
 
 - **標準出力だけに出す。** アプリからファイルには書かない（ローテーションや削除をアプリが気にしなくてよい。[The Twelve-Factor App](https://12factor.net/ja/logs) の考え方）。
 - ローカル：`./gradlew bootRun` や IDE のコンソールに出る。
-- AWS（本番）：EC2 上の Docker のログドライバ `awslogs` で CloudWatch Logs に送る。
+- AWS（本番）：ECS Fargate のログドライバ `awslogs` で CloudWatch Logs に送る。
 
 | 項目 | 値 |
 |---|---|

@@ -60,6 +60,9 @@ jobs:
       # PostgreSQL と S3 互換ストレージは Testcontainers が起動する。AWS にはつながない
       - name: テストと jar の作成
         run: ./gradlew test bootJar
+      # 本番と同じ arm64 で作れることを確かめる（送信はしない）
+      - name: Docker イメージのビルド
+        run: docker build --platform linux/arm64 -t raisetimeline-backend:ci .
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
@@ -223,11 +226,32 @@ jobs:
             ${{ runner.temp }}/backend.log
           retention-days: 7
 
+  # AWS には接続しない（認証情報も使わない）
+  infra-static:
+    name: インフラ：静的解析
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ~1.17
+      - name: 整形（terraform fmt）
+        run: terraform fmt -check -recursive
+      - run: terraform init -backend=false -input=false
+      - name: 検証（terraform validate）
+        run: terraform validate
+      - name: シェルスクリプト（ShellCheck）
+        run: shellcheck deploy.sh
+
   # main のルールセットで必須にするのはこれだけ。ジョブを増やしたら needs に足す
   ci-result:
     name: ci-result
     if: ${{ always() }}
-    needs: [backend-static, backend-test, frontend-static, frontend-test, e2e-static, e2e]
+    needs: [backend-static, backend-test, frontend-static, frontend-test, e2e-static, e2e, infra-static]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
