@@ -15,7 +15,12 @@ export default defineConfig({
   // 不安定なテストを隠さないよう、再試行しない
   retries: 0,
   forbidOnly: !!process.env.CI,
-  reporter: [['list'], ['html', { open: 'never' }]],
+  // CI では、失敗した箇所を PR の画面にも表示する（docs/12_ci.md）
+  reporter: [
+    ['list'],
+    ['html', { open: 'never' }],
+    ...(process.env.CI ? [['github'] as const] : []),
+  ],
   use: {
     baseURL: FRONT,
     locale: 'ja-JP',
