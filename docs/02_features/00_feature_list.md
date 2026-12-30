@@ -58,17 +58,17 @@ flowchart LR
 
 | ID | 画面 | API | テーブル | 関連する非機能要件 |
 |---|---|---|---|---|
-| F01 | S02 | `POST /auth/register` | users | NFR-01, NFR-42 |
-| F02 | S01, 全画面（ヘッダ） | `POST /auth/login`, `GET /auth/me` | users | NFR-01, NFR-02 |
-| F03 | S03, S05 | `POST /posts`, `GET /posts/{postId}` | posts | NFR-04 |
-| F04 | S03, S04 | `POST /posts`（multipart） | post_images | NFR-05, NFR-09 |
+| F01 | S02 | `POST /auth/register` | users, refresh_tokens | NFR-01, NFR-42 |
+| F02 | S01, S05（スマートフォンのログアウト）, 全画面（サイドメニュー） | `POST /auth/login`, `GET /auth/me`, `POST /auth/refresh`, `POST /auth/logout` | users, refresh_tokens | NFR-01, NFR-02 |
+| F03 | S03, S04 | `POST /posts`, `GET /posts/{postId}` | posts | NFR-04 |
+| F04 | S03, S04, S05 | `POST /posts`（multipart） | post_images | NFR-05, NFR-09 |
 | F05 | S03, S04, S05 | `PATCH /posts/{postId}`, `DELETE /posts/{postId}` | posts | NFR-03 |
-| F06 | S03 | `GET /timeline` | posts, post_images, likes, comments, follows | NFR-10〜12 |
-| F07 | S03, S04, S09 | `PUT/DELETE /posts/{postId}/likes/me`, `GET /posts/{postId}/likes` | likes | NFR-41 |
-| F08 | S04 | `GET/POST /posts/{postId}/comments`, `DELETE /comments/{commentId}` | comments | NFR-03, NFR-04 |
+| F06 | S03 | `GET /timeline`, `GET /timeline/new-count` | posts, post_images, likes, comments, follows | NFR-10〜12 |
+| F07 | S03, S04, S05, S09 | `PUT/DELETE /posts/{postId}/likes/me`, `GET /posts/{postId}/likes` | likes | NFR-41 |
+| F08 | S03, S04, S05 | `GET/POST /posts/{postId}/comments`, `DELETE /comments/{commentId}` | comments | NFR-03, NFR-04 |
 | F09 | S05, S06 | `GET /users/{username}`, `GET /users/{username}/posts`, `PATCH /users/me`, `PUT/DELETE /users/me/avatar` | users | NFR-03, NFR-05 |
-| F10 | S05, S07, S08 | `PUT/DELETE /users/{username}/follow`, `GET /users/{username}/following`, `GET /users/{username}/followers` | follows | — |
-| F11 | S03, S04, S05, S07, S08, S09, S10 | `GET /users/{username}`（F09と共通） | users, follows | — |
+| F10 | S05, S07, S08, S09, S11 | `PUT/DELETE /users/{username}/follow`, `GET /users/{username}/following`, `GET /users/{username}/followers` | follows | — |
+| F11 | S03, S04, S05, S07, S08, S09, S10, S11 | `GET /users/{username}`（F09と共通） | users, follows | — |
 | F12 | S11, 全画面（メニュー） | `GET /users?q=` | users, follows | NFR-10, NFR-13 |
 
 ### 件数・状態フィールドの一貫性
@@ -80,6 +80,6 @@ flowchart LR
 | `likeCount` | 投稿のいいね数 | `likes` を投稿ごとに COUNT | F06, F07 |
 | `commentCount` | 投稿のコメント数（削除済みは除く） | `comments` を `deleted_at IS NULL` で COUNT | F06, F08 |
 | `likedByMe` | ログイン中のユーザがいいね済みか | `likes` に（自分, 投稿）の行があるか | F06, F07 |
-| `isFollowing` | ログイン中のユーザが相手をフォロー中か | `follows` に（自分 → 相手）の行があるか | F09, F10, F11, F12 |
-| `isFollowedBy` | 相手がログイン中のユーザをフォロー中か | `follows` に（相手 → 自分）の行があるか | F09, F10, F11, F12 |
+| `isFollowing` | ログイン中のユーザが相手をフォロー中か | `follows` に（自分 → 相手）の行があるか | F07, F09, F10, F11, F12 |
+| `isFollowedBy` | 相手がログイン中のユーザをフォロー中か | `follows` に（相手 → 自分）の行があるか | F07, F09, F10, F11, F12 |
 | `postCount` / `followingCount` / `followerCount` | ユーザの投稿数・フォロー数・フォロワー数 | 各テーブルを COUNT | F09, F10 |
