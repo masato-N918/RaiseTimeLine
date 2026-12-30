@@ -13,7 +13,7 @@
 | JSON のキー | キャメルケース（`likeCount`） |
 | 認証 | `Authorization: Bearer <JWT>`（アクセストークン、15分）。`/auth/register`・`/auth/login`・`/auth/refresh`・`/auth/logout` 以外は必須。リフレッシュトークンは `refresh_token` Cookie（HttpOnly、`Path=/api/v1/auth`）でやり取りする（[F02](02_features/F02_auth.md)） |
 | ユーザの指定 | URL では内部IDではなく `username` を使う。自分自身は `me` |
-| CORS | ローカル開発時のみ `http://localhost:5173` を許可。本番はフロントと API を同じドメインにして CORS 不要にする |
+| CORS | ローカルは `http://localhost:5173`、本番は CloudFront の URL（`APP_CORS_ALLOWED_ORIGINS_0`）だけを許可する。本番は画面と API が同じドメインだが、アプリからは別オリジンに見えるため許可が必要（[インフラ構成](07_infrastructure.md) 1.1） |
 
 ### 1.1 HTTPステータス
 | ステータス | 使う場面 |
@@ -69,7 +69,7 @@
 { "items": [ ... ], "nextCursor": "961" }
 ```
 - `nextCursor` が `null` なら最後のページ。
-- カーソルの中身はAPI側の都合で決める文字列で、フロントは中身を解釈せずそのまま送り返す（投稿一覧は投稿ID、フォロー一覧などは「作成日時＋ID」を Base64 にしたもの）。
+- カーソルの中身はAPI側の都合で決める文字列で、フロントは中身を解釈せずそのまま送り返す（投稿一覧は投稿ID、コメント一覧はコメントID、いいねしたユーザ・フォロー中・フォロワーの一覧は「作成日時＋ユーザID」を Base64URL にしたもの、ユーザ検索は「順位＋username」を Base64URL にしたもの）。
 
 ## 2. 共通オブジェクト
 
@@ -138,7 +138,7 @@
 | A21 | GET | `/timeline/new-count?type=all\|following&since={投稿ID}` | 新着の投稿数（自分の投稿は除く。最大100、新着ボタン用） | 必要 | [F06](02_features/F06_timeline.md) |
 | A30 | PUT | `/posts/{postId}/likes/me` | いいねする | 必要 | [F07](02_features/F07_like.md) |
 | A31 | DELETE | `/posts/{postId}/likes/me` | いいねを取り消す | 必要 | [F07](02_features/F07_like.md) |
-| A32 | GET | `/posts/{postId}/likes` | いいねしたユーザ一覧（`isFollowing`・`isFollowedBy` は M6 まで false） | 必要 | [F07](02_features/F07_like.md) |
+| A32 | GET | `/posts/{postId}/likes` | いいねしたユーザ一覧（いいねした日時の新しい順） | 必要 | [F07](02_features/F07_like.md) |
 | A40 | GET | `/posts/{postId}/comments` | コメント一覧（古い順） | 必要 | [F08](02_features/F08_comment.md) |
 | A41 | POST | `/posts/{postId}/comments` | コメントする | 必要 | [F08](02_features/F08_comment.md) |
 | A42 | DELETE | `/comments/{commentId}` | コメント削除（本人） | 必要 | [F08](02_features/F08_comment.md) |

@@ -111,7 +111,7 @@ erDiagram
 |---|---|---|---|---|
 | id | bigint | × | IDENTITY | 主キー |
 | post_id | bigint | × | | posts.id（`ON DELETE CASCADE`） |
-| s3_key | varchar(255) | × | | `posts/{postId}/{uuid}.jpg` |
+| s3_key | varchar(255) | × | | `posts/{postId}/{uuid}.{拡張子}` |
 | sort_order | smallint | × | | 0〜3 |
 | width | int | × | | 画像の幅（px）。表示時のレイアウトずれ防止 |
 | height | int | × | | 画像の高さ（px） |
@@ -181,7 +181,19 @@ erDiagram
 
 ※ `LIKE '%hana%'` のような前後に `%` が付く検索は、通常の B-tree インデックスが使えない。PostgreSQL の `pg_trgm` 拡張（文字列を3文字ずつに区切って索引にする）と GIN インデックスを使うと速くできる。
 
-## 4. DDL（初期マイグレーション案）
+## 4. DDL
+
+Flyway のマイグレーション（`backend/src/main/resources/db/migration/`）の内容をまとめたもの。
+
+| ファイル | 内容 |
+|---|---|
+| `V1__init.sql` | users |
+| `V2__refresh_tokens.sql` | refresh_tokens |
+| `V3__posts.sql` | posts |
+| `V4__likes_comments.sql` | likes, comments |
+| `V5__follows.sql` | follows |
+| `V6__post_images.sql` | post_images |
+| `V7__users_search.sql` | ユーザ検索用の拡張（pg_trgm）とインデックス |
 
 ```sql
 CREATE TABLE users (
@@ -247,7 +259,7 @@ CREATE TABLE follows (
 CREATE INDEX idx_follows_followee ON follows (followee_id, created_at DESC);
 CREATE INDEX idx_follows_follower ON follows (follower_id, created_at DESC);
 
--- ユーザ検索（F12）：部分一致を速くする
+-- V7: ユーザ検索（F12）。部分一致を速くする
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 CREATE INDEX idx_users_username_trgm     ON users USING gin (lower(username) gin_trgm_ops);
 CREATE INDEX idx_users_display_name_trgm ON users USING gin (lower(display_name) gin_trgm_ops);
@@ -296,7 +308,7 @@ WHERE p.id IN (:ids);
 -- ③ 画像をまとめて取得
 SELECT * FROM post_images WHERE post_id IN (:ids) ORDER BY post_id, sort_order;
 ```
-- JPA では ①を JPQL（`JOIN FETCH`）、②③を `IN` 句のクエリまたは DTO 射影で実装する。
+- 実装：① は JPQL（`JOIN FETCH`）。`:cursor IS NULL OR ...` と書くと PostgreSQL がパラメータの型を決められないことがあるため、先頭ページ用と続き用の 2 つのメソッドに分けている。
 - 実装：② は `PostRepository#findStats`（ネイティブクエリ＋インターフェース射影 `PostStats`）で、`PostResponseAssembler` が投稿の一覧につき 1 回だけ呼ぶ。`Post` エンティティには `likes`・`comments` のコレクションを持たせない（`post.getLikes().size()` のような 1 件ごとの読み込みを作らないため）。③ は `PostImageRepository#findByPostIds` で、同じく 1 回だけ呼ぶ。タイムライン 20 件で SQL が 3 本（①〜③）であることを `TimelineControllerTest` で確かめている。
 
 ### 方式B：カウンタを持つ（比較用・発展課題）

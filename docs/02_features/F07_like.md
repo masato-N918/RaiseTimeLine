@@ -86,7 +86,6 @@ sequenceDiagram
 }
 ```
 ※ ユーザ一覧の項目は F10 のフォロー一覧と共通（[API設計](../05_api.md#2-共通オブジェクト)）。
-※ フォロー機能（F10、M6）ができるまでは `isFollowing`・`isFollowedBy` は常に `false` を返し、画面にもフォローボタンを出さない。
 ※ `nextCursor` は「いいねした日時＋ユーザ ID」を Base64URL にした文字列（同じ日時のいいねがあっても取りこぼし・重複しない）。不正な値は 400 `VALIDATION_ERROR`。
 
 ## 8. 使用テーブル

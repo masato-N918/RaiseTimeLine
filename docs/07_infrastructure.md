@@ -186,8 +186,8 @@ flowchart LR
   subgraph PC[開発PC]
     Browser([ブラウザ])
     Vite[Vite 開発サーバ<br/>localhost:5173<br/>React]
+    App[Spring Boot<br/>localhost:8080<br/>Gradle か IDE で起動]
     subgraph Compose[Docker Compose]
-      App[backend<br/>Spring Boot<br/>localhost:8080]
       PG[(postgres:18<br/>localhost:5432)]
     end
   end
@@ -202,16 +202,17 @@ flowchart LR
 ```
 
 - Vite の `server.proxy` で `/api` を `localhost:8080` へ転送し、本番と同じく同一オリジンで動かす。
-- バックエンドは IDE から直接起動してもよい（DB だけ Docker で起動）。
+- Docker で動かすのは DB だけ。バックエンドは `./gradlew bootRun`（`local` プロファイル）か IDE で起動する。
 - 画像はローカル開発でも本物の S3（開発用バケット）に保存する。バケットは非公開のままにし、API が返す署名付き URL で表示する（本番は CloudFront）。AWS の料金が発生するので、使わなくなったらバケットを削除する（README 参照）。
 - `docker-compose.yml` の構成：
 
 | サービス | イメージ | ポート | 備考 |
 |---|---|---|---|
 | postgres | `postgres:18` | 5432 | データはボリュームに保存 |
-| backend（未作成） | ローカルでビルド | 8080 | `SPRING_PROFILES_ACTIVE=local`。今は IDE か `./gradlew bootRun` で起動する |
 | postgres-perf | `postgres:18` | 5433 | 性能テスト用（[性能テスト設計](10_performance_test.md)）。`--profile perf` を付けたときだけ起動する |
 | k6 | `grafana/k6:2.4.0` | — | 性能テストの負荷をかけるツール。計測のときだけ `run --rm` で動かす |
+| postgres-e2e | `postgres:18` | 5434 | E2E テスト用（[E2E テスト設計](11_e2e_test.md)）。`--profile e2e` を付けたときだけ起動する |
+| storage-e2e | `chrislusf/seaweedfs:4.58` | 8333 | E2E テスト用の S3 互換ストレージ。同上 |
 
 ---
 
@@ -221,7 +222,7 @@ flowchart LR
 |---|---|---|
 | フロント配信 | Vite 開発サーバ | S3 + CloudFront |
 | 入口・HTTPS | なし（HTTP） | CloudFront（HTTPS）+ 内部 ALB |
-| アプリ | Docker / IDE | ECS Fargate |
+| アプリ | Gradle（`bootRun`）/ IDE | ECS Fargate |
 | DB | postgres:18 コンテナ | RDS for PostgreSQL 18 |
 | 画像 | S3（開発用バケット）＋署名付き URL | S3 + CloudFront |
 | 秘密情報 | `.env` | Parameter Store |

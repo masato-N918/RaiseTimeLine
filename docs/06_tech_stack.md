@@ -37,33 +37,31 @@ flowchart LR
 | JDBC ドライバ | PostgreSQL JDBC Driver | Boot 管理 | | — |
 | マイグレーション | Flyway | Boot 管理 | テーブル定義の変更履歴を SQL で管理（NFR-21） | — |
 | S3 | AWS SDK for Java | **2.x**（BOM で固定） | S3 へのアップロード・削除。`software.amazon.awssdk:bom` を使う | [Maven Central](https://central.sonatype.com/artifact/software.amazon.awssdk/bom) |
-| 画像処理 | metadata-extractor / ImageIO | 最新安定版 | 画像サイズの取得、EXIF の確認・削除 | Maven Central |
+| 画像処理 | metadata-extractor / ImageIO | 2.22.0（`gradle/libs.versions.toml` で固定）／JDK 標準 | 画像サイズと EXIF の向きの読み取り／向きの補正。メタデータの削除は自前の処理（`ImageMetadataStripper`） | Maven Central |
 | 監視 | Spring Boot Actuator | Boot 管理 | `/actuator/health`（ALB のヘルスチェック） | — |
 | API仕様書 | springdoc-openapi | Spring Boot 4 対応版（3.x 系） | Swagger UI で API を確認、`docs/api/openapi.yaml` の生成（テストで実装とのずれを検知） | [springdoc.org](https://springdoc.org/) |
-| ボイラープレート削減 | Lombok（任意） | 最新安定版 | getter / コンストラクタの省略。Java の `record` で足りる所は record を使う | — |
 | ビルド | Gradle（Kotlin DSL） | **9.x**（Wrapper で固定） | `./gradlew` でビルド | `./gradlew --version` |
 | テスト | JUnit Jupiter / Mockito / AssertJ | Boot 管理 | 単体テスト | — |
 | テスト | Spring Boot Test / MockMvc | Boot 管理 | API のテスト | — |
-| テスト | Testcontainers（PostgreSQL） | Boot 管理 | 本物の PostgreSQL を Docker で起動して Repository をテスト | — |
+| テスト | Testcontainers | Boot 管理 | 本物の PostgreSQL と、S3 互換の SeaweedFS を Docker で起動してテスト | — |
 | カバレッジ | JaCoCo（Gradle の jacoco プラグイン） | 0.8.16（`gradle/libs.versions.toml` で固定） | テストが通った行・分岐の計測（`./gradlew test` でレポートを出す） | Maven Central |
 | 性能テスト | k6 | 2.4.0（Docker イメージのタグで固定） | API の負荷テスト（[性能テスト設計](10_performance_test.md)） | [Docker Hub](https://hub.docker.com/r/grafana/k6/tags) |
 | 整形 | Spotless（google-java-format） | 最新安定版 | コード整形（NFR-32） | Gradle Plugin Portal |
 | 静的解析 | SpotBugs | 4.10.5（`gradle/libs.versions.toml` で固定） | バグの検出（NFR-32） | [GitHub](https://github.com/spotbugs/spotbugs/releases) |
 
-### パッケージ構成（案）
+### パッケージ構成
 ```
 backend/src/main/java/com/example/raisetimeline/
-  config/        セキュリティ・S3・CORS の設定
+  config/        セキュリティ・CORS・API 仕様書（openapi/）の設定
   auth/          登録・ログイン・JWT
-  user/          プロフィール
-  post/          投稿・画像
-  timeline/      タイムライン
+  user/          プロフィール・ユーザ検索
+  post/          投稿・投稿画像・タイムライン
   like/          いいね
   comment/       コメント
   follow/        フォロー
-  storage/       S3 の操作・画像 URL（署名付き URL）の作成（インタフェースで差し替え可能にする）
+  storage/       S3 の設定と操作・画像 URL（CloudFront か署名付き URL）の作成（インタフェースで差し替え可能にする）
   image/         画像の検証・メタデータ（EXIF）の削除
-  common/        例外・エラーレスポンス・ページング
+  common/        例外・エラーレスポンス・ページング・ログ（logging/）・共通の入力チェック（validation/）
 ```
 各機能パッケージの中を `XxxController` / `XxxService` / `XxxRepository` / `dto` に分ける（NFR-30）。
 
@@ -78,23 +76,23 @@ backend/src/main/java/com/example/raisetimeline/
 | ルーティング | React Router | **7.x**（採用：7.18） | 画面遷移（SPA モード）。8.x が出ているが、まずは 7.x で作る | `npm view react-router version` |
 | サーバ状態管理 | TanStack Query | **5.x** | API データの取得・キャッシュ・無限スクロール（`useInfiniteQuery`）・楽観的更新 | `npm view @tanstack/react-query version` |
 | フォーム | React Hook Form + Zod | 最新安定版 | 入力フォームと入力チェック | npm |
-| HTTP | fetch（標準）のラッパー | — | JWT ヘッダの付与、401 時のログイン画面への移動 | — |
+| HTTP | fetch（標準）のラッパー | — | JWT ヘッダの付与、401 時のトークン再発行とやり直し（再発行もできなければログイン画面へ移動） | — |
 | スタイル | Tailwind CSS | **4.x** | 素早く画面を作れる | npm |
-| 日時 | date-fns | 最新安定版 | 相対時刻（「3分前」）の表示 | npm |
+| 日時 | Intl.DateTimeFormat（標準） | — | 日本時間での表示。相対時刻（「3分前」）は自前の関数（`formatTime.ts`） | — |
 | テスト | Vitest + React Testing Library | 最新安定版 | コンポーネントのテスト | npm |
 | カバレッジ | @vitest/coverage-v8 | Vitest と同じ版 | テストが通った行・分岐の計測（`npm run test:coverage`） | npm |
 | テスト（E2E） | Playwright | **1.66.x** | ブラウザでの通しテスト（`e2e/`。選定理由は [E2E テスト設計](11_e2e_test.md) 2章） | `npm view @playwright/test version` |
 | 静的解析・整形 | ESLint（flat config） + Prettier | 最新安定版 | NFR-32。Vite のテンプレートの既定は oxlint になったが、本プロジェクトは ESLint を使う | npm |
 
-### ディレクトリ構成（案）
+### ディレクトリ構成
 ```
 frontend/src/
   api/          API クライアント・型定義
-  components/   PostCard, UserLink, FollowButton などの共通部品
-  features/     auth, timeline, post, profile, follow, search …（機能ごと）
+  components/   AppLayout, UserLink, Avatar, Dialog などの共通部品
+  features/     auth, posts, comments, follows, users, search（機能ごと。
+                部品 components/・キャッシュの更新 queries.ts・入力チェックや表示の関数）
   pages/        画面（S01〜S11）
-  hooks/        共通フック
-  lib/          日時・文字数カウントなどのユーティリティ
+  test/         テスト用の補助
 ```
 
 ## 4. データベース・ストレージ
@@ -112,7 +110,7 @@ frontend/src/
 
 | 分類 | 技術 | バージョン | 用途 |
 |---|---|---|---|
-| コンテナ | Docker / Docker Compose | Docker Desktop の最新安定版（Compose v2） | ローカル環境を一括起動（NFR-20）、本番のイメージ作成 |
+| コンテナ | Docker / Docker Compose | Docker Desktop の最新安定版（Compose v2） | ローカルの DB と、性能テスト・E2E テスト用の DB などの起動（NFR-20）、本番のイメージ作成 |
 | AWS | CloudFront / ALB / ECS（Fargate）/ ECR / RDS / S3 / IAM / CloudWatch / Systems Manager | — | [インフラ構成](07_infrastructure.md) 参照 |
 | IaC | Terraform | 1.17（AWS プロバイダ 6 系） | `infra/`。プロバイダの版は `.terraform.lock.hcl` で固定 |
 | CI | GitHub Actions / CodeQL | — | PR ごとに静的解析・テスト・E2E を実行（[CI 設計](12_ci.md)） |
